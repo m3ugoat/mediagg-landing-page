@@ -17,26 +17,32 @@ needs it.
 
 ## On a Mac
 
-1. **You choose the drive or folder the server may use** — the one your media is in, or a new one for
-   it. The ordinary macOS folder picker opens, asking
-   `Which drive or folder may Mediagg Server use? Your media goes in it, or already is. It will only ever see this folder.`
-   Pick a folder in your home folder or on an external drive. The server will only ever see this
-   folder and its own — not your Desktop, Documents, Dropbox or anything else — so macOS has nothing
-   else to ask about.
-2. **Docker Desktop is installed, if it is not already.** Your Mac asks for your password once.
-3. **Docker Desktop starts**, and Mediagg Server is downloaded and started inside it.
-4. **Terminal prints a link** —
-   `Mediagg Server is running. Open this link to set it up (it works once, for 30 minutes):` — and
-   opens it in your browser.
+1. **You choose Mediagg Server or Mediagg Server Lite.** The installer asks which; `--lite` skips the
+   question.
+2. **Mediagg's engine is set up**: a small Linux VM on your Mac, made with Apple's own
+   virtualisation, that runs the server. Docker Desktop is not needed. The first time takes about a
+   minute; after that it starts by itself when you sign in. It uses only the memory and disk it needs.
+3. **You choose the drive or folder the server may use** — the one your media is in, or a new one for
+   it. The ordinary macOS folder picker opens. The server will only ever see this folder and its own —
+   not your Desktop, Documents, Dropbox or anything else.
+4. **Terminal prints a link** — `Open this link to finish setting it up` — and opens it in your
+   browser. The server is also added to your Applications folder, so Spotlight finds it next time.
 
-If your folder is on an external drive, macOS asks once whether Docker may use it. That is the folder
+If your folder is on an external drive, macOS asks once whether Mediagg may use it. That is the folder
 you just chose — say yes.
+
+**Prefer Docker Desktop?** Add `--docker`: `curl -fsSL https://mediagg.app/install.sh | sh -s -- --docker`.
+A server already running in Docker Desktop stays there when you run the command again.
+
+**How it is, any time:** `curl -fsSL https://mediagg.app/install.sh | sh -s -- --status` shows whether
+it is running, its address, and what it uses. `--stop` and `--start` stop and start it. Its Settings
+page, under **Engine**, explains the engine in full.
 
 ## On Linux
 
 1. **You choose the drive or folder the server may use** — the one your media is in, or a new one for
    it. On a desktop a folder picker opens; otherwise the terminal asks, **Tab completes the path** as
-   at any prompt, and Enter takes `MediaggStack/media` in your home folder. For an external drive,
+   at any prompt, and Enter takes the default shown in brackets. For an external drive,
    give its folder under `/media` or `/mnt` — and keep it mounted there.
 2. **Docker is installed, if it is not already**, with Docker's own install script, and set to start
    with the computer — so the server is back after a restart even with nobody signed in.

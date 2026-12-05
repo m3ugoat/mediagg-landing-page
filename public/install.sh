@@ -6,6 +6,13 @@
 #   curl -fsSL https://mediagg.app/install.sh | sh -s -- --lite          Mediagg Server Lite, unasked
 #   curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall    removes everything it put here, both editions
 #   sh install.sh --dry-run                                               prints the `docker run`, changes nothing
+#   … | sh -s -- --status                  each server here: running or not, its address, version, whether it is announced on the network, what it runs on
+#   … | sh -s -- --stop / --start          stops or starts them (on a Mac with Mediagg's engine: the engine)
+#
+# On a Mac it runs on Mediagg's own engine: Docker Engine in a small Linux VM (Lima, Apple's Virtualization
+# framework), in ~/.mediagg-engine, downloaded and checked by this script — nothing else to install. --docker
+# runs it on Docker Desktop instead (installed if missing). A server already set up stays on what it runs
+# on. --engine-cpus N and --engine-memory GiB size the engine's VM. On Linux it runs on Docker Engine.
 #
 # Its first question is which: Mediagg Server, or Mediagg Server Lite — one container, the bible's
 # docs/11-lite-server.md. MEDIAGG_EDITION (full or lite) or --lite answers it ahead; once one is set
@@ -26,8 +33,19 @@ LITE_HOME="${MEDIAGG_LITE_HOME:-$HOME/MediaggLite}"
 LITE_NAME="${MEDIAGG_LITE_NAME:-mediagg-lite}"
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
-fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
-ask() { printf '%s [y/N] ' "$1"; read -r answer </dev/tty 2>/dev/null || answer=""; [ "$answer" = "y" ] || [ "$answer" = "Y" ]; }
+# One line for a step that takes a while — "Setting up Mediagg's engine… done" — and only that: no sizes,
+# versions or checksums unless something fails, and then what failed and the one thing to do.
+step_open=false
+step() { printf '%s ' "$1"; step_open=true; }
+step_done() { printf 'done\n'; step_open=false; }
+fail() {
+    if [ "$step_open" = true ]; then printf '\n'; fi
+    printf '\033[31m%s\033[0m\n' "$*" >&2
+    exit 1
+}
+# A path, with the home folder as ~.
+tilde() { case "$1" in "$HOME") printf '~' ;; "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
+ask() { printf '%s [y/N] ' "$1"; read -r answer 2>/dev/null </dev/tty || answer=""; [ "$answer" = "y" ] || [ "$answer" = "Y" ]; }
 # A `docker run` as it would be made, quoted to paste: --dry-run's output.
 show() {
     printf '%s' "$1"
@@ -46,22 +64,133 @@ uninstall=false
 dry_run=false
 yes=false
 delete_media_flag=false
-for option in "$@"; do
+# What to do instead of installing: status, start or stop.
+mode=""
+# On a Mac: what it runs on, asked for (mediagg or docker; MEDIAGG_ENGINE says it ahead), and the engine's size.
+engine_wanted="${MEDIAGG_ENGINE:-}"
+engine_cpus=""
+engine_memory=""
+while [ "$#" -gt 0 ]; do
+    option="$1"
+    shift
     case "$option" in
         --uninstall) uninstall=true ;;
         --lite) EDITION=lite ;;
         --dry-run) dry_run=true ;;
         --yes) yes=true ;;
         --delete-media) delete_media_flag=true ;;
-        *) fail "Unknown option: $option. There are --lite, --dry-run and --uninstall (with --yes and --delete-media)." ;;
+        --status) mode=status ;;
+        --start) mode=start ;;
+        --stop) mode=stop ;;
+        --engine) engine_wanted=mediagg ;;
+        --docker) engine_wanted=docker ;;
+        --engine-cpus=*) engine_cpus="${option#*=}" ;;
+        --engine-memory=*) engine_memory="${option#*=}" ;;
+        --engine-cpus | --engine-memory)
+            [ "$#" -gt 0 ] || fail "$option needs a number after it."
+            if [ "$option" = --engine-cpus ]; then engine_cpus="$1"; else engine_memory="$1"; fi
+            shift
+            ;;
+        *) fail "Unknown option: $option. There are --lite, --dry-run, --status, --start, --stop, --uninstall (with --yes and --delete-media), and on a Mac --engine, --docker, --engine-cpus and --engine-memory." ;;
     esac
 done
+case "$engine_wanted" in
+    "" | mediagg | docker) ;;
+    *) fail "MEDIAGG_ENGINE is \"$engine_wanted\": it must be mediagg or docker." ;;
+esac
+case "$engine_cpus" in "" | [1-9] | [1-9][0-9]) ;; *) fail "--engine-cpus takes a whole number of CPUs, such as 4." ;; esac
+case "$engine_memory" in
+    "") ;;
+    *[!0-9.]* | .* | *.*.* | *.) fail "--engine-memory takes GiB, such as 4 or 1.5." ;;
+    *) awk -v m="$engine_memory" 'BEGIN { exit !(m >= 1) }' || fail "--engine-memory is in GiB, and 1 at least." ;;
+esac
 
-case "$(uname -s)" in
-    Darwin) OS=macos ;;
-    Linux) OS=linux ;;
+# MEDIAGG_OS is for test-install.sh: Linux's paths, run on a Mac.
+case "${MEDIAGG_OS:-$(uname -s)}" in
+    Darwin | macos) OS=macos ;;
+    Linux | linux) OS=linux ;;
     *) fail "Mediagg Server installs on macOS and Linux for now." ;;
 esac
+if [ "$OS" = linux ] && { [ -n "$engine_wanted" ] || [ -n "$engine_cpus$engine_memory" ]; }; then
+    fail "--engine, --docker, --engine-cpus and --engine-memory are for a Mac. On Linux, Mediagg Server runs on Docker Engine."
+fi
+
+# ---------------------------------------------------------------- Mediagg's engine, on a Mac
+# Docker Engine in a small Linux VM — Lima, with Apple's Virtualization framework — the same engine
+# Mediagg Server for macOS carries (desktop/scripts/fetch-engine.sh). Without the app, this script
+# downloads it: Lima and Docker's command-line tool, from where the app's build gets them, pinned to the
+# same versions and hashes. tailcat, which the app also carries, is not needed here: the manager runs it
+# in its own container, as with Docker Desktop.
+#
+# The pins, word for word as engine.versions has them (test-install.sh fails when they differ):
+# >>> engine.versions
+# Mediagg's own engine: the Lima and Docker CLI it runs on, pinned. Read by desktop/scripts/fetch-engine.sh
+# (the Mac app's build) and carried, word for word, in install.sh (the published script, which has no other
+# file beside it); test-install.sh fails when the two differ. Change them here, then copy this block into
+# install.sh between its "engine.versions" lines.
+#
+# Lima (Apache-2.0): each hash is the release's own SHA256SUMS line. Docker CLI (Apache-2.0):
+# download.docker.com publishes no checksums for its static builds, so these are ours, taken when pinned
+# (arm64 2026-10-12, x86_64 2026-12-05).
+LIMA_VERSION=2.2.1
+LIMA_SHA256_ARM64=9e9eacce88f37e185c346bad73aa6136f738d8cdf8c3bb23cd42b071824bc66e
+LIMA_SHA256_X86_64=6b776e4bc41f358e6ee01fefcc78e2eb26f11635a0fcff632234af77a566c6c4
+DOCKER_VERSION=29.8.2
+DOCKER_SHA256_ARM64=5ffa2bafbabe073470f0333f4a129599230b73d1170bb61146b3d9b08e1d1325
+DOCKER_SHA256_X86_64=384d9b259c1efd2265e6a0ff05512d5998035df0877053cb7763405caf17ca23
+# <<< engine.versions
+#
+# The VM's definition: desktop/src-tauri/engine.yaml, word for word (test-install.sh fails when they
+# differ). Carried here rather than fetched beside this script, so the one file served at
+# mediagg.app/install.sh is the whole installer, and never pairs with a definition from another release.
+engine_yaml() {
+    cat <<'ENGINE_YAML'
+# Mediagg's own engine: Docker Engine in a small Linux VM (Lima, Apple's Virtualization.framework).
+# Measured in CONSUMER.md §6a. Created once by the app (`limactl create`), then started at login.
+# The image is Ubuntu's own LTS cloud image, with Docker installed on the first start (about 1½
+# minutes); an image with Docker already in it comes later.
+base:
+- template:docker-rootful
+vmType: vz
+mountType: virtiofs
+cpus: 4
+memory: 4GiB
+disk: 100GiB
+# The same paths inside as on the Mac, so the stack's folders and a drive under /Volumes are where
+# the manager and Docker expect them; files written in the VM belong to the user on the Mac.
+mounts:
+- location: "~"
+  writable: true
+- location: "/Volumes"
+  writable: true
+# Docker's socket to the Mac (the template's own rule, kept), and every published port to the Mac's
+# network as Docker publishes it: a port the stack binds to 127.0.0.1 stays on this Mac, one it opens
+# to the home network (0.0.0.0) reaches phones and TVs.
+portForwards:
+- guestSocket: "/var/run/docker.sock"
+  hostSocket: "{{.Dir}}/sock/docker.sock"
+- guestIP: "0.0.0.0"
+  hostIP: "0.0.0.0"
+ENGINE_YAML
+}
+ENGINE_HOME="${MEDIAGG_ENGINE_HOME:-$HOME/.mediagg-engine}"
+# The engine this script downloads: laid out as the app's Resources/engine is (bin/limactl, bin/docker,
+# share/lima, engine.yaml), in a folder Lima leaves alone (it skips names starting with _).
+ENGINE_DIR="$ENGINE_HOME/_engine"
+ENGINE_SOCKET="$ENGINE_HOME/engine/sock/docker.sock"
+ENGINE_AGENT="$HOME/Library/LaunchAgents/app.mediagg.engine.plist"
+# --stop's mark: the engine is not started at login until --start (or a run of this script).
+ENGINE_STOPPED="$ENGINE_HOME/stopped"
+APP_DATA="$HOME/Library/Application Support/app.mediagg.server"
+# The VM's size for each edition: the full stack runs a dozen services; Lite, one container, peaks near
+# 410 MB, and the VM's own Linux and dockerd take about 300 MB. Both editions on one Mac share the one
+# engine, sized for the larger.
+FULL_CPUS=4
+FULL_MEMORY=4
+FULL_DISK=100
+LITE_CPUS=2
+LITE_MEMORY=1.5
+LITE_DISK=60
 
 # On Linux, Docker is the system's: the script asks sudo for what needs it, and runs `docker` itself
 # through sudo until the user's new docker group takes effect at their next sign-in.
@@ -115,6 +244,213 @@ record() {
     grep -qxF "$1=$2" "$manifest" 2>/dev/null || printf '%s=%s\n' "$1" "$2" >>"$manifest"
 }
 recorded() { sed -n "s/^$1=//p" "$manifest" 2>/dev/null || true; }
+# record_only KEY VALUE: the one line for KEY, replacing any before it.
+record_only() {
+    [ "$dry_run" = false ] || return 0
+    if [ -f "$manifest" ]; then
+        grep -v "^$1=" "$manifest" >"$manifest.new" 2>/dev/null || true
+        mv "$manifest.new" "$manifest"
+    fi
+    record "$1" "$2"
+}
+# What this Mac's servers run on, as recorded: mediagg (Mediagg's engine) or docker. engine= once held the
+# engine's folder (engine-home= now), so only those two words count.
+recorded_engine() { recorded engine | grep -x -e mediagg -e docker | tail -1 || true; }
+# ---------------------------------------------------------------- announcing on the network
+# DNS-SD, so the apps find the server at once on any port (PROTOCOL.md, Discovery): `_mediagg._tcp`, the
+# manager's port, the instance named as /api/hello `name` says, TXT id= and edition=full|lite. Multicast
+# must come from the computer itself — a container is on Docker's bridge, and on a Mac inside a VM.
+#   macOS: a LaunchAgent (app.mediagg.bonjour, -lite) runs ~/.mediagg/announce.sh, which reads /api/hello
+#          itself, so a server renamed later is announced under the new name within 30 seconds, and which
+#          announces only while the port answers on this Mac's network address (the manager on this Mac
+#          only, or not yet up, is not announced). macOS's own dns-sd does the announcing.
+#   Linux: Avahi's /etc/avahi/services/mediagg[-lite].service, written with sudo when Avahi is here.
+#          Avahi reads files, not /api/hello: a rename shows after the next run of the installer.
+# Everything is recorded in ~/.mediagg/installed. The state (announced as…, or why not) is
+# ~/.mediagg/announce[-lite].state, for --status.
+AVAHI_SERVICES="${MEDIAGG_AVAHI_SERVICES:-/etc/avahi/services}"
+announce_script="$HOME/.mediagg/announce.sh"
+# EDITION is settled late (the run decides it), so these are read when used.
+announce_vars() {
+    announce_suffix=""
+    if [ "$EDITION" = lite ]; then announce_suffix="-lite"; fi
+    announce_state="$HOME/.mediagg/announce$announce_suffix.state"
+}
+avahi_here() { [ -d "$(dirname "$AVAHI_SERVICES")" ]; }
+announce_dry() { # port
+    announce_vars
+    if [ "$OS" = macos ]; then
+        say "Would announce this server on the network (_mediagg._tcp, port $1), with $HOME/Library/LaunchAgents/app.mediagg.bonjour$announce_suffix.plist."
+    elif avahi_here; then
+        say "Would announce this server on the network (_mediagg._tcp, port $1), with $AVAHI_SERVICES/mediagg$announce_suffix.service (asks for sudo)."
+    else
+        say "Would not announce this server on the network: Avahi is not on this computer."
+    fi
+}
+announce_note() { # state line
+    announce_vars
+    if [ "$dry_run" = true ]; then return 0; fi
+    mkdir -p "$(dirname "$announce_state")" 2>/dev/null || return 0
+    printf '%s\n' "$1" >"$announce_state" 2>/dev/null || true
+    record announce-state "$announce_state"
+}
+# The JSON string FIELD of /api/hello on stdin, unescaped (\uXXXX is not read; an owner's name has none).
+hello_field() {
+    sed -En "s/.*\"$1\": *\"(([^\"\\\\]|\\\\.)*)\".*/\\1/p" | head -1 | sed -E 's/\\(["\\])/\1/g'
+}
+xml_escape() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
+announce_helper_macos() {
+    mkdir -p "$(dirname "$announce_script")"
+    cat >"$announce_script" <<'ANNOUNCE'
+#!/bin/sh
+# Mediagg Server: announces this server on the network with macOS's own dns-sd, started by a LaunchAgent.
+#   announce.sh PORT EDITION FALLBACK-NAME
+# It reads the name and id from the server's /api/hello every 30 seconds and announces again when the
+# name changes. Not announced while the server is not up, or answers on this Mac only.
+port="$1" edition="$2" fallback="$3"
+suffix=""
+if [ "$edition" = lite ]; then suffix="-lite"; fi
+state="$HOME/.mediagg/announce$suffix.state"
+child=""
+stop_child() { if [ -n "$child" ]; then kill "$child" 2>/dev/null || true; wait "$child" 2>/dev/null || true; fi; child=""; }
+trap 'stop_child; exit 0' TERM INT HUP
+field() { sed -En "s/.*\"$1\": *\"(([^\"\\\\]|\\\\.)*)\".*/\\1/p" | head -1 | sed -E 's/\\(["\\])/\1/g'; }
+lan_ip() {
+    i="$(route -n get default 2>/dev/null | awk '/interface:/ { print $2 }')"
+    if [ -n "$i" ]; then ipconfig getifaddr "$i" 2>/dev/null || true; fi
+}
+current=""
+while :; do
+    body="$(curl -fs --max-time 3 "http://127.0.0.1:$port/api/hello" 2>/dev/null || true)"
+    id="$(printf '%s' "$body" | field id)"
+    name="$(printf '%s' "$body" | field name)"
+    ip="$(lan_ip)"
+    why=""
+    if [ -z "$id" ]; then
+        why="the server is not answering on port $port"
+    elif [ -n "$ip" ] && ! curl -fs --max-time 3 -o /dev/null "http://$ip:$port/api/hello" 2>/dev/null; then
+        why="the server is on this Mac only (port $port); allow phones and TVs in its Settings"
+    fi
+    if [ -n "$why" ]; then
+        stop_child
+        current=""
+        mkdir -p "$(dirname "$state")"
+        printf 'waiting %s\n' "$why" >"$state"
+        sleep 15 &
+        wait $!
+        continue
+    fi
+    if [ -z "$name" ]; then name="$fallback"; fi
+    if [ "$name|$id" != "$current" ] || { [ -n "$child" ] && ! kill -0 "$child" 2>/dev/null; }; then
+        stop_child
+        /usr/bin/dns-sd -R "$name" _mediagg._tcp local "$port" "id=$id" "edition=$edition" >/dev/null 2>&1 &
+        child=$!
+        current="$name|$id"
+        mkdir -p "$(dirname "$state")"
+        printf 'announced %s\n' "$name" >"$state"
+    fi
+    sleep 30 &
+    wait $!
+done
+ANNOUNCE
+    chmod +x "$announce_script"
+    record announce-file "$announce_script"
+}
+announce_agent_macos() { # port fallback-name
+    announce_vars
+    agent="$HOME/Library/LaunchAgents/app.mediagg.bonjour$announce_suffix.plist"
+    mkdir -p "$HOME/Library/LaunchAgents"
+    announce_helper_macos
+    # Named in Login Items (not "sh"): Mediagg Bonjour, or Mediagg Lite Bonjour; see background_app.
+    announce_app_name="Mediagg Bonjour"
+    if [ "$EDITION" = lite ]; then announce_app_name="Mediagg Lite Bonjour"; fi
+    background_app "$HOME/.mediagg" "$announce_app_name" "app.mediagg.bonjour$announce_suffix" /bin/sh "$announce_script"
+    cat >"$agent" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>app.mediagg.bonjour$announce_suffix</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$(xml_escape "$(background_app_program "$HOME/.mediagg" "$announce_app_name")")</string>
+        <string>$1</string>
+        <string>$EDITION</string>
+        <string>$(xml_escape "$2")</string>
+    </array>
+$(background_app_plist_keys "app.mediagg.bonjour$announce_suffix")
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+    launchctl bootout "gui/$(id -u)" "$agent" 2>/dev/null || true
+    launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null || true
+    record launchagent "app.mediagg.bonjour$announce_suffix"
+    announce_note "waiting starting"
+}
+announce_avahi_linux() { # port fallback-name
+    announce_vars
+    if ! avahi_here; then
+        announce_note "waiting Avahi is not on this computer"
+        say "This server is not announced on the network: Avahi is not on this computer. The apps still find it by asking addresses."
+        return 0
+    fi
+    # The name and id are Avahi's to know only through this file: read from the running server.
+    body=""
+    i=0
+    while [ -z "$body" ] && [ "$i" -lt 10 ]; do
+        body="$(curl -fs --max-time 3 "http://127.0.0.1:$1/api/hello" 2>/dev/null || true)"
+        i=$((i + 1))
+        [ -n "$body" ] || sleep 1
+    done
+    id="$(printf '%s' "$body" | hello_field id)"
+    name="$(printf '%s' "$body" | hello_field name)"
+    if [ -z "$name" ]; then name="$2"; fi
+    if [ -z "$id" ]; then
+        announce_note "waiting the server did not answer /api/hello"
+        say "This server is not announced on the network: it did not answer. Run the install command again."
+        return 0
+    fi
+    file="$AVAHI_SERVICES/mediagg$announce_suffix.service"
+    if $SUDO tee "$file" >/dev/null 2>&1 <<SERVICE
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+  <name replace-wildcards="no">$(xml_escape "$name")</name>
+  <service>
+    <type>_mediagg._tcp</type>
+    <port>$1</port>
+    <txt-record>id=$id</txt-record>
+    <txt-record>edition=$EDITION</txt-record>
+  </service>
+</service-group>
+SERVICE
+    then
+        record avahi-service "$file"
+        announce_note "announced $name"
+    else
+        announce_note "waiting sudo was not available to write $file"
+        say "This server is not announced on the network: writing $file needs sudo. Run the install command again."
+    fi
+}
+announce_network() { # port fallback-name
+    if [ "$OS" = macos ]; then announce_agent_macos "$1" "$2"; else announce_avahi_linux "$1" "$2"; fi
+}
+# What --status says: the state the installer or the helper wrote.
+announce_status() { # edition
+    s="$HOME/.mediagg/announce$([ "$1" = lite ] && echo -lite).state"
+    line="$(cat "$s" 2>/dev/null || true)"
+    case "$line" in
+        "announced "*) printf '  Announced on the network as %s\n' "${line#announced }" ;;
+        "waiting "*) printf '  Not announced on the network: %s\n' "${line#waiting }" ;;
+        *) printf '  Not announced on the network: not set up (run the install command again)\n' ;;
+    esac
+}
+
 # Each line of every argument, once, without a trailing slash.
 lines() { printf '%s\n' "$@" | grep . | sed 's#\(.\)/*$#\1#' | awk '!seen[$0]++' || true; }
 # The real path of a folder, its links followed; one not there stays as given.
@@ -244,11 +580,12 @@ uninstall_everything() {
     fi
 
     # ---- what is here
-    engine_home="${MEDIAGG_ENGINE_HOME:-$(recorded engine | tail -1)}"
+    engine_home="${MEDIAGG_ENGINE_HOME:-$(recorded engine-home | tail -1)}"
+    if [ -z "$engine_home" ]; then engine_home="$(recorded engine | grep '^/' | tail -1 || true)"; fi
     engine_home="${engine_home:-$HOME/.mediagg-engine}"
     engine_socket="$engine_home/engine/sock/docker.sock"
     engine_limactl=""
-    for candidate in "${MEDIAGG_ENGINE_LIMACTL:-}" "/Applications/Mediagg Server.app/Contents/Resources/engine/bin/limactl" \
+    for candidate in "${MEDIAGG_ENGINE_LIMACTL:-}" "$engine_home/_engine/bin/limactl" "/Applications/Mediagg Server.app/Contents/Resources/engine/bin/limactl" \
         "$HOME/Applications/Mediagg Server.app/Contents/Resources/engine/bin/limactl"; do
         if [ -n "$candidate" ] && [ -x "$candidate" ]; then engine_limactl="$candidate" && break; fi
     done
@@ -275,11 +612,21 @@ uninstall_everything() {
     homes_here="$(printf '%s\n' "$homes" | while IFS= read -r h; do if [ -n "$h" ] && [ -d "$h" ]; then printf '%s\n' "$h"; fi; done)"
     added=""
     if [ "$OS" = macos ]; then
-        for item in app.mediagg.arrstack app.mediagg.arrstack.awake app.mediagg.lite $(recorded launchagent); do
+        for item in app.mediagg.arrstack app.mediagg.arrstack.awake app.mediagg.lite app.mediagg.bonjour app.mediagg.bonjour-lite app.mediagg.engine $(recorded launchagent); do
             if [ -f "$agents/$item.plist" ]; then added="$added $item"; fi
         done
         added="$(lines $added | tr '\n' ' ')"
     fi
+    # The shortcuts that open the dashboard (~/Applications/Mediagg Server.app), only those this script made.
+    shortcuts="$(lines "$HOME/Applications/Mediagg Server.app" "$HOME/Applications/Mediagg Server Lite.app" "$(recorded shortcut)" |
+        while IFS= read -r app; do
+            if [ "$OS" = macos ] && grep -q "<key>MediaggShortcut</key>" "$app/Contents/Info.plist" 2>/dev/null; then printf '%s\n' "$app"; fi
+        done)"
+    # What announces on the network: the helper and its state beside the record, Avahi's service files.
+    announce_gone="$(lines "$HOME/.mediagg/announce.sh" "$HOME/.mediagg/Mediagg Bonjour.app" "$HOME/.mediagg/Mediagg Lite Bonjour.app" "$HOME/.mediagg/announce.state" "$HOME/.mediagg/announce-lite.state" \
+        "$(recorded announce-file)" "$(recorded announce-state)" | while IFS= read -r f; do if [ -e "$f" ]; then printf '%s\n' "$f"; fi; done)"
+    avahi_gone="$(lines "$AVAHI_SERVICES/mediagg.service" "$AVAHI_SERVICES/mediagg-lite.service" "$(recorded avahi-service)" |
+        while IFS= read -r f; do if [ -e "$f" ] && grep -q '_mediagg._tcp' "$f" 2>/dev/null; then printf '%s\n' "$f"; fi; done)"
     units=""
     if [ "$OS" = linux ]; then
         for unit in mediagg-awake.path mediagg-awake.service $(recorded systemd); do
@@ -294,7 +641,8 @@ uninstall_everything() {
     if [ "$OS" = macos ] && [ -d /Applications/Docker.app ] && ! answers own_docker; then
         desktop_used=false
         if [ -f "$agents/app.mediagg.lite.plist" ] || grep -q "Docker" "$agents/app.mediagg.arrstack.plist" 2>/dev/null ||
-            grep -qx desktop "$app_data/engine" 2>/dev/null || { [ "$engine_there" = false ] && [ -n "$homes_here" ]; }; then
+            grep -qx desktop "$app_data/engine" 2>/dev/null || [ "$(recorded_engine)" = docker ] ||
+            { [ "$engine_there" = false ] && [ -n "$homes_here" ]; }; then
             desktop_used=true
         fi
         if [ "$desktop_used" = true ]; then
@@ -384,7 +732,7 @@ EOF
         if [ -d "$c" ] && deletable "$c"; then printf '%s\n' "$c"; fi
     done | awk '!seen[$0]++')"
 
-    if [ -z "$homes_here$own_containers$engine_containers$added$units" ] && [ "$engine_there" = false ] &&
+    if [ -z "$homes_here$own_containers$engine_containers$added$units$shortcuts" ] && [ "$engine_there" = false ] &&
         [ ! -d "$app_data" ] && [ ! -f "$manifest" ]; then
         say "Nothing of Mediagg Server's is on this computer."
         exit 0
@@ -416,7 +764,10 @@ EOF
     targets="$(printf '%s\n' "$targets" | grep . | while IFS= read -r t; do if deletable "$t"; then printf '%s\n' "$t"; fi; done)"
 
     for item in $added; do printf '  Removes: %s\n' "$agents/$item.plist"; done
+    if [ -n "$shortcuts" ]; then printf '%s\n' "$shortcuts" | while IFS= read -r app; do printf '  Removes: %s\n' "$app"; done; fi
     for unit in $units; do printf '  Removes: /etc/systemd/system/%s\n' "$unit"; done
+    # One path a line, and names with spaces (Mediagg Lite Bonjour.app) kept whole.
+    if [ -n "$announce_gone$avahi_gone" ]; then printf '%s\n%s\n' "$announce_gone" "$avahi_gone" | while IFS= read -r f; do if [ -n "$f" ]; then printf '  Removes: %s\n' "$f"; fi; done; fi
     if [ -n "$own_containers" ]; then
         printf '  Removes: containers %s, their volumes, the network %s, and the images Mediagg pulled\n' "$(printf '%s\n' "$own_containers" | paste -sd, - | sed 's/,/, /g')" "$NETWORK"
     fi
@@ -445,6 +796,10 @@ EOF
         launchctl bootout "gui/$(id -u)" "$agents/$item.plist" 2>/dev/null || true
         rm -f "$agents/$item.plist"
     done
+    if [ -n "$shortcuts" ]; then printf '%s\n' "$shortcuts" | while IFS= read -r app; do rm -rf "$app"; done; fi
+    if [ -n "$announce_gone" ]; then printf '%s\n' "$announce_gone" | while IFS= read -r f; do if [ -n "$f" ]; then rm -rf "$f"; fi; done; fi
+    for f in $avahi_gone; do $SUDO rm -f "$f" 2>/dev/null || left="$left
+$f (removing it needs sudo)"; done
     if [ -n "$units" ]; then
         # shellcheck disable=SC2086
         $SUDO systemctl disable --now $units >/dev/null 2>&1 || true
@@ -562,11 +917,682 @@ Docker (removing it needs sudo)"
 }
 if [ "$uninstall" = true ]; then uninstall_everything; fi
 
+# ---------------------------------------------------------------- what the computer is
+# A container cannot see the computer's own addresses, name or time zone, so they are found here
+# and handed in.
+facts_macos() {
+    zone="$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')"
+    # The interface the default route leaves by comes first: the address a phone is handed is the first one.
+    primary="$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')"
+    addresses="$(for i in ${primary:+$primary} $(ifconfig -l); do ipconfig getifaddr "$i" 2>/dev/null || true; done)"
+    computer="$(scutil --get ComputerName 2>/dev/null || hostname)"
+    # Bonjour announces every Mac by this name; any computer or iPhone on the network resolves it.
+    local_name="${MEDIAGG_LOCAL_NAME:-$(scutil --get LocalHostName 2>/dev/null || true)}"
+    case "$local_name" in "" | *.local) ;; *) local_name="$local_name.local" ;; esac
+}
+facts_linux() {
+    zone="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
+    if [ -z "$zone" ]; then zone="$(cat /etc/timezone 2>/dev/null || true)"; fi
+    # Docker's own bridges are private addresses too, and no phone can reach them.
+    # The default route's source address comes first: the address a phone is handed is the first one,
+    # and interface order alone puts Wi-Fi ahead of a wired address on a bridge (a Proxmox vmbr0).
+    primary="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')"
+    addresses="$primary
+$(ip -4 -o addr show scope global 2>/dev/null | awk '$2 !~ /^(docker|br-|veth|virbr|cni|flannel)/ {print $4}' | cut -d/ -f1)"
+    computer="$(hostnamectl --pretty 2>/dev/null || true)"
+    if [ -z "$computer" ]; then computer="$(hostname)"; fi
+    # The name Avahi actually announces, from Avahi itself: it renames on a clash (raspberrypi-2.local).
+    # None without Avahi running, and then nothing is promised.
+    local_name="${MEDIAGG_LOCAL_NAME:-$(busctl --system call org.freedesktop.Avahi / org.freedesktop.Avahi.Server GetHostNameFqdn 2>/dev/null \
+        | awk '{gsub(/"/, "", $2); print $2}' || true)}"
+}
+port_taken_macos() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
+port_taken_linux() { ss -Hltn "sport = :$1" 2>/dev/null | grep -q .; }
+
+# ---------------------------------------------------------------- Docker
+install_docker_macos() {
+    if command -v docker >/dev/null 2>&1 || [ -d /Applications/Docker.app ]; then return 0; fi
+    case "$(uname -m)" in arm64) arch=arm64 ;; *) arch=amd64 ;; esac
+    say "Installing Docker Desktop, which is not on this Mac. It will ask for your password once."
+    dmg="$(mktemp -d)/Docker.dmg"
+    curl -fL --progress-bar "https://desktop.docker.com/mac/main/$arch/Docker.dmg" -o "$dmg"
+    sudo hdiutil attach -nobrowse -quiet "$dmg"
+    sudo /Volumes/Docker/Docker.app/Contents/MacOS/install --accept-license --user="$(id -un)" </dev/tty
+    sudo hdiutil detach -quiet /Volumes/Docker
+    # Recorded, not removed by --uninstall: Docker Desktop is an app of its own, which other things use.
+    record docker-desktop installed-by-mediagg
+    rm -f "$dmg"
+}
+start_docker_macos() {
+    if docker info >/dev/null 2>&1; then return 0; fi
+    step "Starting Docker Desktop…"
+    open -a Docker
+    i=0
+    until docker info >/dev/null 2>&1; do
+        i=$((i + 1))
+        [ "$i" -gt 90 ] && fail "Docker Desktop did not start. Open it once from Applications, then run this again."
+        sleep 2
+    done
+    step_done
+}
+# Docker Engine, from Docker's own install script — it knows Debian, Ubuntu, Raspberry Pi OS, Fedora
+# and the rest. Started with the computer by systemd, so the stack is back after a restart with
+# nobody signed in.
+install_docker_linux() {
+    if command -v docker >/dev/null 2>&1; then return 0; fi
+    if [ -n "$SUDO" ]; then say "Docker is not on this computer. Installing it needs your password for sudo."; sudo -v 2>/dev/null </dev/tty || true; fi
+    step "Installing Docker…"
+    # Its own output is pages of versions and advice; kept, and shown only if it fails.
+    log="$(mktemp)"
+    if ! curl -fsSL https://get.docker.com | $SUDO sh >"$log" 2>&1; then
+        tail -20 "$log" >&2
+        fail "Docker's install script failed (all of its output: $log)."
+    fi
+    step_done
+    rm -f "$log"
+    record docker installed-by-mediagg
+    if [ -n "$SUDO" ]; then
+        $SUDO usermod -aG docker "$(id -un)"
+        record docker-group "$(id -un)"
+        DOCKER="sudo docker"
+    fi
+}
+start_docker_linux() {
+    $SUDO systemctl enable --now docker >/dev/null 2>&1 || $SUDO service docker start >/dev/null 2>&1 || true
+    i=0
+    until $DOCKER info >/dev/null 2>&1; do
+        i=$((i + 1))
+        [ "$i" -gt 30 ] && fail "Docker did not start. See: sudo systemctl status docker"
+        sleep 2
+    done
+    # The manager drives Docker through its socket, where a system Docker keeps it. Rootless Docker
+    # and Docker Desktop for Linux keep theirs elsewhere.
+    [ -S /var/run/docker.sock ] || fail "Mediagg Server needs Docker Engine's socket at /var/run/docker.sock. Rootless Docker and Docker Desktop for Linux are not supported yet."
+}
+
+# ---------------------------------------------------------------- what it runs on
+# On Linux, Docker Engine. On a Mac, Mediagg's engine or Docker Desktop — one for both editions:
+#   1. Mediagg Server for macOS says which: MEDIAGG_ENGINE_LIMACTL and MEDIAGG_ENGINE_HOME for its engine,
+#      MEDIAGG_ENGINE=docker for Docker Desktop; its choice is also kept in its own folder, which counts
+#      when the script is run from Terminal on a Mac with the app;
+#   2. --engine or --docker (MEDIAGG_ENGINE=mediagg or docker);
+#   3. what a server set up here already runs on: engine= in ~/.mediagg/installed, or, for one set up
+#      before that was recorded, Docker Desktop. It stays there: moving is not offered yet;
+#   4. DOCKER_HOST set to another Docker: that one;
+#   5. otherwise Mediagg's engine.
+RUNTIME=""
+ENGINE_BY_APP=false
+# Run by the app itself (it passes its engine, or MEDIAGG_APP), not from Terminal on a Mac that has it.
+RUN_BY_APP=false
+if [ -n "${MEDIAGG_ENGINE_LIMACTL:-}${MEDIAGG_APP:-}" ]; then RUN_BY_APP=true; fi
+if [ "$OS" = macos ] && [ -z "${MEDIAGG_ENGINE_LIMACTL:-}" ] && [ -z "$engine_wanted" ] && grep -qx own "$APP_DATA/engine" 2>/dev/null; then
+    for candidate in "/Applications/Mediagg Server.app/Contents/Resources/engine" "$HOME/Applications/Mediagg Server.app/Contents/Resources/engine"; do
+        if [ -x "$candidate/bin/limactl" ]; then
+            MEDIAGG_ENGINE_LIMACTL="$candidate/bin/limactl"
+            MEDIAGG_ENGINE_HOME="$ENGINE_HOME"
+            break
+        fi
+    done
+fi
+if [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then ENGINE_BY_APP=true; fi
+LIMACTL="${MEDIAGG_ENGINE_LIMACTL:-$ENGINE_DIR/bin/limactl}"
+# What a server set up on this Mac runs on: mediagg, docker, or nothing for none.
+existing_engine() {
+    r="$(recorded_engine)"
+    if [ -n "$r" ]; then echo "$r" && return 0; fi
+    case "$(cat "$APP_DATA/engine" 2>/dev/null || true)" in
+        own) echo mediagg && return 0 ;;
+        desktop) echo docker && return 0 ;;
+    esac
+    if [ -f "$ENGINE_AGENT" ] || grep -q "start engine" "$HOME/Library/LaunchAgents/app.mediagg.arrstack.plist" 2>/dev/null; then
+        echo mediagg && return 0
+    fi
+    if [ -f "$STACK_HOME/manager/state.json" ] || [ -d "$LITE_HOME/manager" ] ||
+        [ -f "$HOME/Library/LaunchAgents/app.mediagg.arrstack.plist" ] || [ -f "$HOME/Library/LaunchAgents/app.mediagg.lite.plist" ]; then
+        echo docker
+    fi
+}
+if [ "$OS" = linux ]; then
+    RUNTIME=docker
+elif [ "$ENGINE_BY_APP" = true ]; then
+    RUNTIME=mediagg
+else
+    existing="$(existing_engine)"
+    case "$engine_wanted:$existing" in
+        mediagg:docker) fail "Mediagg Server on this Mac runs on Docker Desktop, and moving it into Mediagg's engine is not offered yet. Run this again without --engine: it stays on Docker Desktop, with everything kept." ;;
+        docker:mediagg) fail "Mediagg Server on this Mac runs on Mediagg's engine, and moving it to Docker Desktop is not offered yet. Run this again without --docker: it stays on Mediagg's engine, with everything kept." ;;
+    esac
+    RUNTIME="${engine_wanted:-$existing}"
+    if [ -z "$RUNTIME" ]; then
+        RUNTIME=mediagg
+        if [ -n "${DOCKER_HOST:-}" ] && [ "$DOCKER_HOST" != "unix://$ENGINE_SOCKET" ]; then RUNTIME=docker; fi
+    elif [ "$RUNTIME" = docker ] && [ -z "$engine_wanted" ] && [ -z "$mode" ]; then
+        say "Mediagg Server on this Mac runs on Docker Desktop, and stays there. Moving it into Mediagg's engine is not offered yet."
+    fi
+fi
+if [ "$RUNTIME" = docker ] && [ -n "$engine_cpus$engine_memory" ]; then
+    fail "--engine-cpus and --engine-memory size Mediagg's engine. This Mac's servers run on Docker Desktop: its size is in Docker Desktop's Settings › Resources."
+fi
+# The words for it, as the manager is told (MEDIAGG_RUNTIME) and --status says.
+case "$OS:$RUNTIME" in
+    macos:mediagg) RUNTIME_NAME=mediagg-engine ;;
+    macos:docker) if [ -n "${DOCKER_HOST:-}" ]; then RUNTIME_NAME=docker; else RUNTIME_NAME=docker-desktop; fi ;;
+    *) RUNTIME_NAME=docker-engine ;;
+esac
+
+lima() { LIMA_HOME="$ENGINE_HOME" "$LIMACTL" "$@"; }
+# The engine's VM: Running, Stopped, or nothing when it has not been made.
+engine_status() { lima list engine --format '{{.Status}}' 2>/dev/null || true; }
+engine_docker_env() {
+    PATH="$(dirname "$LIMACTL"):$PATH"
+    DOCKER_HOST="unix://$ENGINE_SOCKET"
+    DOCKER_CONFIG="$ENGINE_HOME/_docker"
+    export DOCKER_HOST DOCKER_CONFIG
+}
+if [ "$RUNTIME" = mediagg ]; then engine_docker_env; fi
+xml() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
+# A word for a shell script, single-quoted.
+quoted() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+gib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1073741824 }'; }
+# The larger of two numbers, as given.
+larger() { awk -v a="$1" -v b="$2" 'BEGIN { print (a + 0 >= b + 0) ? a : b }'; }
+same() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a + 0 == b + 0) }'; }
+
+# Lima and the Docker CLI, downloaded and checked against the pins, into $ENGINE_DIR — again when the
+# pins move on (a newer installer), the VM's disk kept. Sets engine_restart when Lima was replaced.
+engine_fetch() {
+    case "$(uname -m)" in
+        arm64) lima_arch=arm64 docker_arch=aarch64 guest=aarch64 lima_sha="$LIMA_SHA256_ARM64" docker_sha="$DOCKER_SHA256_ARM64" ;;
+        x86_64) lima_arch=x86_64 docker_arch=x86_64 guest=x86_64 lima_sha="$LIMA_SHA256_X86_64" docker_sha="$DOCKER_SHA256_X86_64" ;;
+        *) fail "Mediagg's engine runs on Apple silicon and Intel Macs ($(uname -m) here)." ;;
+    esac
+    lima_url="https://github.com/lima-vm/lima/releases/download/v$LIMA_VERSION/lima-$LIMA_VERSION-Darwin-$lima_arch.tar.gz"
+    docker_url="https://download.docker.com/mac/static/stable/$docker_arch/docker-$DOCKER_VERSION.tgz"
+    # MEDIAGG_ENGINE_MIRROR is for test-install.sh: the same files, from a folder.
+    if [ -n "${MEDIAGG_ENGINE_MIRROR:-}" ]; then
+        lima_url="$MEDIAGG_ENGINE_MIRROR/${lima_url##*/}"
+        docker_url="$MEDIAGG_ENGINE_MIRROR/${docker_url##*/}"
+    fi
+    have_lima="$(sed -n 's/^lima=//p' "$ENGINE_DIR/versions" 2>/dev/null || true)"
+    have_docker="$(sed -n 's/^docker=//p' "$ENGINE_DIR/versions" 2>/dev/null || true)"
+    if [ ! -x "$ENGINE_DIR/bin/limactl" ]; then have_lima=""; fi
+    if [ ! -x "$ENGINE_DIR/bin/docker" ]; then have_docker=""; fi
+    engine_restart=false
+    if [ "$have_lima" = "$LIMA_VERSION" ] && [ "$have_docker" = "$DOCKER_VERSION" ]; then return 0; fi
+    if [ "$dry_run" = true ]; then
+        if [ "$have_lima" != "$LIMA_VERSION" ]; then say "Would download Lima $LIMA_VERSION into $ENGINE_DIR: $lima_url, checked against SHA-256 $lima_sha."; fi
+        if [ "$have_docker" != "$DOCKER_VERSION" ]; then say "Would download the Docker CLI $DOCKER_VERSION into $ENGINE_DIR: $docker_url, checked against SHA-256 $docker_sha."; fi
+        return 0
+    fi
+    work="$(mktemp -d)"
+    fetch_checked() { # url sha256 file
+        curl -fsSL "$1" -o "$work/$3" || { rm -rf "$work"; fail "Could not download $1. Check this Mac is online, then run this again."; }
+        got="$(shasum -a 256 "$work/$3" | cut -d' ' -f1)"
+        if [ "$got" != "$2" ]; then
+            rm -rf "$work"
+            fail "Checksum mismatch: $1 is $got, not the $2 this installer was made with. Nothing was installed."
+        fi
+    }
+    if [ "$have_lima" != "$LIMA_VERSION" ]; then
+        fetch_checked "$lima_url" "$lima_sha" lima.tar.gz
+    fi
+    if [ "$have_docker" != "$DOCKER_VERSION" ]; then fetch_checked "$docker_url" "$docker_sha" docker.tgz; fi
+    mkdir -p "$ENGINE_DIR/bin"
+    if [ -f "$work/lima.tar.gz" ]; then
+        mkdir -p "$work/lima"
+        tar -xzf "$work/lima.tar.gz" -C "$work/lima"
+        # A VM started by the Lima being replaced is stopped by it, and started again by the new one.
+        if [ -n "$have_lima" ] && [ "$(engine_status)" = Running ]; then
+            lima stop engine >/dev/null 2>&1 || true
+            engine_restart=true
+        fi
+        # Only what the engine uses, as the app carries it: limactl, the Linux guest agent, the templates engine.yaml builds on.
+        rm -rf "$ENGINE_DIR/share"
+        mkdir -p "$ENGINE_DIR/share/lima/templates/_images" "$ENGINE_DIR/share/lima/templates/_default"
+        cp "$work/lima/share/lima/lima-guestagent.Linux-$guest.gz" "$ENGINE_DIR/share/lima/"
+        cp "$work/lima/share/lima/templates/docker-rootful.yaml" "$ENGINE_DIR/share/lima/templates/"
+        cp "$work/lima/share/lima/templates/_images/ubuntu-lts.yaml" "$ENGINE_DIR/share/lima/templates/_images/"
+        cp "$work/lima/share/lima/templates/_default/"*.yaml "$ENGINE_DIR/share/lima/templates/_default/"
+        cp "$work/lima/bin/limactl" "$ENGINE_DIR/bin/limactl.new" && mv -f "$ENGINE_DIR/bin/limactl.new" "$ENGINE_DIR/bin/limactl"
+        have_lima="$LIMA_VERSION"
+    fi
+    if [ -f "$work/docker.tgz" ]; then
+        mkdir -p "$work/docker"
+        tar -xzf "$work/docker.tgz" -C "$work/docker"
+        cp "$work/docker/docker/docker" "$ENGINE_DIR/bin/docker.new" && mv -f "$ENGINE_DIR/bin/docker.new" "$ENGINE_DIR/bin/docker"
+        have_docker="$DOCKER_VERSION"
+    fi
+    printf 'lima=%s\ndocker=%s\n' "$have_lima" "$have_docker" >"$ENGINE_DIR/versions"
+    rm -rf "$work"
+}
+
+# The script that starts the engine and waits until its Docker answers: run by this installer, by --start,
+# and at login by the LaunchAgent (with "login": not when --stop stopped it, or "Start with this Mac" is off).
+# Lima 2.2.1 can lose the Mac's end of Docker's socket while the VM starts (engine.rs, reforward_socket):
+# asking ssh again, through the connection Lima keeps open, puts it back.
+engine_start_script() {
+    mkdir -p "$ENGINE_DIR" "$ENGINE_HOME/_docker"
+    [ -f "$ENGINE_HOME/_docker/config.json" ] || printf '{}\n' >"$ENGINE_HOME/_docker/config.json"
+    cat >"$ENGINE_DIR/start.sh" <<SCRIPT
+#!/bin/sh
+# Written by install.sh: starts Mediagg's engine and waits until its Docker answers.
+limactl=$(quoted "$LIMACTL")
+socket=$(quoted "$ENGINE_SOCKET")
+if [ "\${1:-}" = login ]; then
+    for flag in $(quoted "$ENGINE_STOPPED") $(quoted "$STACK_HOME/stopped") $(quoted "$STACK_HOME/manager/no-start-at-login"); do
+        if [ -e "\$flag" ]; then exit 0; fi
+    done
+fi
+export LIMA_HOME=$(quoted "$ENGINE_HOME")
+"\$limactl" start engine --tty=false || exit 1
+i=0
+while [ "\$i" -lt 60 ]; do
+    if DOCKER_HOST="unix://\$socket" DOCKER_CONFIG="\$LIMA_HOME/_docker" "\$(dirname "\$limactl")/docker" version --format '{{.Server.Version}}' >/dev/null 2>&1; then exit 0; fi
+    if [ ! -S "\$socket" ] && [ "\$i" -ge 2 ]; then
+        for verb in cancel forward; do
+            /usr/bin/ssh -F "\$LIMA_HOME/engine/ssh.config" -O "\$verb" -L "\$socket:/var/run/docker.sock" lima-engine >/dev/null 2>&1 || true
+        done
+    fi
+    sleep 2
+    i=\$((i + 1))
+done
+exit 1
+SCRIPT
+}
+engine_start_now() {
+    engine_start_script
+    rm -f "$ENGINE_STOPPED"
+    sh "$ENGINE_DIR/start.sh" >"$ENGINE_HOME/start.log" 2>&1 ||
+        fail "Mediagg's engine did not start (its last words: $(tail -1 "$ENGINE_HOME/start.log" 2>/dev/null | sed 's/.*msg="\([^"]*\)".*/\1/')). Run this again; all of it is in $ENGINE_HOME/start.log."
+}
+
+# Made, sized, started: the engine both editions run on, sized for the larger of them — or as
+# --engine-cpus and --engine-memory say, which are kept for every run after.
+engine_setup() {
+    if [ "$EDITION" = lite ]; then
+        cpus="$LITE_CPUS" memory="$LITE_MEMORY" disk="$LITE_DISK"
+    else
+        cpus="$FULL_CPUS" memory="$FULL_MEMORY" disk="$FULL_DISK"
+    fi
+    vm_made=false
+    if [ -f "$ENGINE_HOME/engine/lima.yaml" ]; then vm_made=true; fi
+    fetching=false
+    if [ "$ENGINE_BY_APP" = false ] && [ "$(sed -n 's/^lima=//p' "$ENGINE_DIR/versions" 2>/dev/null || true) $(sed -n 's/^docker=//p' "$ENGINE_DIR/versions" 2>/dev/null || true)" != "$LIMA_VERSION $DOCKER_VERSION" ]; then
+        fetching=true
+    fi
+    # The first time, or a newer engine, is said before it is downloaded.
+    if [ "$dry_run" = false ]; then
+        if [ "$vm_made" = false ]; then
+            step "Setting up Mediagg's engine (about a minute, only this once)…"
+        elif [ "$fetching" = true ]; then
+            step "Updating Mediagg's engine…"
+        fi
+    fi
+    if [ "$ENGINE_BY_APP" = false ]; then engine_fetch; fi
+    # For test-install.sh: the download and its checks, and nothing after.
+    if [ -n "${MEDIAGG_ENGINE_FETCH_ONLY:-}" ]; then
+        if [ "$step_open" = true ]; then step_done; fi
+        exit 0
+    fi
+    state=""
+    now_cpus="" now_memory="" now_disk=""
+    if [ "$vm_made" = true ] && [ -x "$LIMACTL" ]; then state="$(engine_status)"; fi
+    if [ -n "$state" ]; then
+        # shellcheck disable=SC2046
+        set -- $(lima list engine --format '{{.CPUs}} {{.Memory}} {{.Disk}}' 2>/dev/null || echo 0 0 0)
+        now_cpus="$1" now_memory="$(gib "$2")" now_disk="$(gib "$3")"
+        cpus="$(larger "$now_cpus" "$cpus")"
+        memory="$(larger "$now_memory" "$memory")"
+        disk="$(larger "$now_disk" "$disk")"
+    fi
+    given="${engine_cpus:-$(recorded engine-cpus | tail -1)}"
+    if [ -n "$given" ]; then cpus="$given"; fi
+    given="${engine_memory:-$(recorded engine-memory | tail -1)}"
+    if [ -n "$given" ]; then memory="$given"; fi
+    ENGINE_CPUS="$cpus" ENGINE_MEMORY="$memory" ENGINE_DISK="$disk"
+    resize=false
+    if [ -n "$state" ] && { ! same "$cpus" "$now_cpus" || ! same "$memory" "$now_memory" || ! same "$disk" "$now_disk"; }; then resize=true; fi
+    if [ "$dry_run" = true ]; then
+        if [ "$vm_made" = false ]; then
+            say "Would make Mediagg's engine in $ENGINE_HOME from its definition (desktop/src-tauri/engine.yaml): $cpus CPUs, at most $memory GB of memory and $disk GB of disk."
+        elif [ "$resize" = true ]; then
+            say "Would resize Mediagg's engine to $cpus CPUs, at most $memory GB of memory and $disk GB of disk, and restart it."
+        fi
+        if [ "$ENGINE_BY_APP" = false ]; then
+            say "Would add $ENGINE_AGENT, which starts Mediagg's engine when you sign in."
+        fi
+        return 0
+    fi
+    if [ "$step_open" = false ]; then
+        if [ "$resize" = true ]; then
+            step "Resizing Mediagg's engine…"
+        elif [ "$state" != Running ]; then
+            step "Starting Mediagg's engine…"
+        fi
+    fi
+    mkdir -p "$ENGINE_HOME"
+    if [ "$ENGINE_BY_APP" = false ]; then engine_yaml >"$ENGINE_DIR/engine.yaml"; fi
+    if [ -n "$engine_cpus" ]; then record_only engine-cpus "$engine_cpus"; fi
+    if [ -n "$engine_memory" ]; then record_only engine-memory "$engine_memory"; fi
+    if [ "$vm_made" = false ]; then
+        lima create --name=engine --tty=false --cpus="$cpus" --memory="$memory" --disk="$disk" "$(dirname "$LIMACTL")/../engine.yaml" >"$ENGINE_HOME/create.log" 2>&1 ||
+            fail "Mediagg's engine could not be made. Run this again; if it fails again, what Lima said is in $ENGINE_HOME/create.log."
+    elif [ "$resize" = true ]; then
+        if [ "$state" = Running ]; then lima stop engine >/dev/null 2>&1 || true; fi
+        lima edit --tty=false --cpus="$cpus" --memory="$memory" --disk="$disk" engine >"$ENGINE_HOME/edit.log" 2>&1 ||
+            fail "Mediagg's engine could not be resized to $cpus CPUs and $memory GB. Lima's words are in $ENGINE_HOME/edit.log."
+    fi
+    engine_start_now
+    if [ "$step_open" = true ]; then step_done; fi
+    record_only engine mediagg
+    record_only engine-home "$ENGINE_HOME"
+    if [ "$ENGINE_BY_APP" = false ]; then engine_login_item; fi
+}
+
+# A small background app for a LaunchAgent to run, so macOS names the login item after Mediagg: it names a
+# LaunchAgent after the program it runs (Background Items Added: "sh" can run in the background; System
+# Settings › General › Login Items), or, with AssociatedBundleIdentifiers in the plist, after that app.
+# Both are used here: the executable is named like the app, and the plist names the bundle.
+#   background_app "<dir>" "Mediagg Engine" app.mediagg.engine /bin/sh "<script>"
+# makes <dir>/Mediagg Engine.app, an app with no window and no Dock icon, whose program is
+# `exec /bin/sh "<script>" "$@"`; the agent's ProgramArguments are then `background_app_program` (the path
+# it prints) and the script's own arguments, and its plist carries the AssociatedBundleIdentifiers
+# (background_app_plist_keys). The Bonjour agent uses the same: one more call, its own name and id.
+# No icon: install.sh is one file, with none to copy. Signed ad hoc where codesign is, as macOS
+# identifies an app by its signature; registered with Launch Services so the name resolves.
+background_app() { # dir name bundle-id program [arguments…]
+    dir="$1" name="$2" id="$3"
+    shift 3
+    rm -rf "$dir/$name.app"
+    mkdir -p "$dir/$name.app/Contents/MacOS"
+    cat >"$dir/$name.app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>$(xml "$name")</string>
+    <key>CFBundleIdentifier</key>
+    <string>$(xml "$id")</string>
+    <key>CFBundleName</key>
+    <string>$(xml "$name")</string>
+    <key>CFBundleDisplayName</key>
+    <string>$(xml "$name")</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>LSBackgroundOnly</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+    {
+        printf '#!/bin/sh\n# Made by install.sh: runs'
+        for part in "$@"; do printf ' %s' "$(quoted "$part")"; done
+        printf ' with the arguments it was given.\nexec'
+        for part in "$@"; do printf ' %s' "$(quoted "$part")"; done
+        printf ' "$@"\n'
+    } >"$dir/$name.app/Contents/MacOS/$name"
+    chmod +x "$dir/$name.app/Contents/MacOS/$name"
+    if command -v codesign >/dev/null 2>&1; then codesign --force --sign - "$dir/$name.app" >/dev/null 2>&1 || true; fi
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$dir/$name.app" >/dev/null 2>&1 || true
+}
+background_app_program() { printf '%s/%s.app/Contents/MacOS/%s' "$1" "$2" "$2"; } # dir name
+background_app_plist_keys() { # bundle-id: the lines for the agent's plist
+    printf '    <key>AssociatedBundleIdentifiers</key>\n    <array>\n        <string>%s</string>\n    </array>\n' "$(xml "$1")"
+}
+
+# Starts the engine when you sign in: every container is `restart: unless-stopped`, so with the engine up
+# every server is back. The app's own login item does this when the app set the engine up.
+engine_login_item() {
+    mkdir -p "$(dirname "$ENGINE_AGENT")"
+    background_app "$ENGINE_DIR" "Mediagg Engine" app.mediagg.engine /bin/sh "$ENGINE_DIR/start.sh"
+    cat >"$ENGINE_AGENT" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>app.mediagg.engine</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$(xml "$(background_app_program "$ENGINE_DIR" "Mediagg Engine")")</string>
+        <string>login</string>
+    </array>
+$(background_app_plist_keys app.mediagg.engine)
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+    # Loaded for the next sign-in; not run now, the engine is already up.
+    launchctl bootout "gui/$(id -u)" "$ENGINE_AGENT" 2>/dev/null || true
+    launchctl bootstrap "gui/$(id -u)" "$ENGINE_AGENT" 2>/dev/null || true
+    record launchagent app.mediagg.engine
+}
+
+# ~/Applications/Mediagg Server.app (Lite: Mediagg Server Lite.app): what Spotlight and Launchpad find,
+# opening the dashboard. Not when Mediagg Server for macOS — the real app, by that name — is here. Made
+# here, so it carries no quarantine and Gatekeeper does not ask; its program is a two-line shell script.
+# MediaggShortcut in its Info.plist marks it as this script's: --uninstall removes only one so marked.
+SHORTCUT_MARK=MediaggShortcut
+shortcut_ours() { grep -q "<key>$SHORTCUT_MARK</key>" "$1/Contents/Info.plist" 2>/dev/null; }
+shortcut_added=false
+shortcut_macos() { # title port
+    if [ "$RUN_BY_APP" = true ]; then return 0; fi
+    app="$HOME/Applications/$1.app"
+    # MEDIAGG_SYSTEM_APPLICATIONS is for test-install.sh, on a Mac that has the app in /Applications.
+    system_apps="${MEDIAGG_SYSTEM_APPLICATIONS:-/Applications}"
+    # The real app installs and opens the full stack only, so it stands in for the full stack's shortcut and
+    # never for Lite's: that one is skipped only for an app of its own name.
+    for there in "$system_apps/$1.app" "$app"; do
+        if [ -d "$there" ] && ! shortcut_ours "$there"; then return 0; fi
+    done
+    if [ "$1" = "Mediagg Server" ]; then
+        for there in "$system_apps/Mediagg Server.app" "$HOME/Applications/Mediagg Server.app"; do
+            if [ -d "$there" ] && ! shortcut_ours "$there"; then return 0; fi
+        done
+    fi
+    url="http://localhost:$2/"
+    if [ "$dry_run" = true ]; then
+        say "Would add $app, which opens $url."
+        return 0
+    fi
+    id="app.mediagg.shortcut.server"
+    if [ "$1" = "Mediagg Server Lite" ]; then id="app.mediagg.shortcut.lite"; fi
+    new=true
+    if [ -d "$app" ]; then new=false; fi
+    rm -rf "$app"
+    mkdir -p "$app/Contents/MacOS"
+    cat >"$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleExecutable</key>
+    <string>open-dashboard</string>
+    <key>CFBundleIdentifier</key>
+    <string>$id</string>
+    <key>CFBundleName</key>
+    <string>$1</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>$SHORTCUT_MARK</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+    printf '#!/bin/sh\n# Made by install.sh: opens the dashboard.\nexec /usr/bin/open %s\n' "$(quoted "$url")" >"$app/Contents/MacOS/open-dashboard"
+    chmod +x "$app/Contents/MacOS/open-dashboard"
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app" >/dev/null 2>&1 || true
+    record shortcut "$app"
+    shortcut_added="$new"
+}
+
+# ---------------------------------------------------------------- --status, --start, --stop
+# The containers of both editions here: the full stack's (labelled app.mediagg.stack) and Lite's.
+mediagg_containers() {
+    {
+        $DOCKER ps -a --filter label=app.mediagg.stack --format '{{.Names}}' 2>/dev/null || true
+        for name in "$NAME" "$LITE_NAME"; do
+            if $DOCKER inspect -f '{{.Id}}' "$name" >/dev/null 2>&1; then echo "$name"; fi
+        done
+    } | grep . | awk '!seen[$0]++' || true
+}
+docker_answers() { $DOCKER version --format '{{.Server.Version}}' >/dev/null 2>&1; }
+# Memory the containers use now, in bytes, from `docker stats`.
+containers_memory() {
+    # shellcheck disable=SC2046
+    $DOCKER stats --no-stream --format '{{.MemUsage}}' $(mediagg_containers) 2>/dev/null | awk '
+        { split($1, a, /[A-Za-z]+/); v = a[1]; u = $1; sub(/^[0-9.]+/, "", u)
+          m = (u == "KiB" || u == "kB") ? 1024 : (u == "MiB" || u == "MB") ? 1048576 : (u == "GiB" || u == "GB") ? 1073741824 : 1
+          t += v * m }
+        END { printf "%d", t }'
+}
+status_edition() { # title container home edition
+    if docker_answers && $DOCKER inspect -f '{{.Id}}' "$2" >/dev/null 2>&1; then
+        running="$($DOCKER inspect -f '{{.State.Running}}' "$2" 2>/dev/null || true)"
+        version="$($DOCKER inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$2" 2>/dev/null || true)"
+        case "$version" in "" | "<no value>") version="$($DOCKER inspect -f '{{.Config.Image}}' "$2" 2>/dev/null || true)" ;; esac
+        published="$($DOCKER port "$2" 7979/tcp 2>/dev/null | head -1 || true)"
+        port="${published##*:}"
+        if [ "$running" = true ]; then say "$1: running"; else say "$1: stopped"; fi
+        if [ -n "$port" ]; then
+            case "$published" in
+                127.0.0.1:*) printf '  Address: http://localhost:%s/ (on this %s only)\n' "$port" "$computer_word" ;;
+                *)
+                    if [ -n "${local_name:-}" ]; then printf '  Address: http://%s:%s/\n' "$local_name" "$port"; fi
+                    for ip in $(printf '%s' "$addresses" | tr ',' ' '); do printf '  Address: http://%s:%s/\n' "$ip" "$port"; done
+                    printf '  On this %s: http://localhost:%s/\n' "$computer_word" "$port"
+                    ;;
+            esac
+        fi
+        printf '  Version: %s\n' "${version:-unknown}"
+        announce_status "$4"
+    elif [ -d "$3/manager" ]; then
+        if [ "$RUNTIME" = mediagg ] && [ "$(engine_status)" != Running ]; then
+            say "$1: stopped, with Mediagg's engine"
+        else
+            say "$1: not running (its container is not there; run the install command again)"
+        fi
+    else
+        return 1
+    fi
+    printf '  Its folder: %s\n' "$3"
+}
+status_everything() {
+    "facts_$OS"
+    addresses="$(printf '%s\n' $addresses | awk '!seen[$0]++' | grep -E '^(192\.168|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | paste -sd, - || true)"
+    computer_word=computer
+    if [ "$OS" = macos ]; then computer_word=Mac; fi
+    found=false
+    if status_edition "Mediagg Server" "$NAME" "$STACK_HOME" full; then found=true; fi
+    if status_edition "Mediagg Server Lite" "$LITE_NAME" "$LITE_HOME" lite; then found=true; fi
+    if [ "$found" = false ]; then
+        say "No Mediagg Server is set up on this computer."
+        if [ "$RUNTIME" != mediagg ] || [ -z "$(engine_status)" ]; then exit 0; fi
+    fi
+    case "$RUNTIME_NAME" in
+        mediagg-engine)
+            state="$(engine_status)"
+            say "Runs on: Mediagg's engine, a small Linux VM on this Mac — ${state:-not made yet}"
+            printf '  In: %s\n' "$ENGINE_HOME"
+            if [ "$state" = Running ]; then
+                used="$(lima shell --workdir / engine cat /proc/meminfo 2>/dev/null | awk '/^MemTotal:/ { t = $2 } /^MemAvailable:/ { a = $2 } END { if (t) printf "%.1f", (t - a) / 1048576 }' || true)"
+                disk="$(du -sk "$ENGINE_HOME/engine" 2>/dev/null | awk '{ printf "%.1f", $1 / 1048576 }')"
+                printf '  Using %s GB of memory and %s GB of disk\n' "${used:-?}" "${disk:-?}"
+            fi
+            lima_now="$("$LIMACTL" --version 2>/dev/null | awk '{ print $NF }')"
+            printf '  Lima %s, Docker %s\n' "${lima_now:-?}" "$($DOCKER version --format '{{.Server.Version}}' 2>/dev/null || echo '(stopped)')"
+            if [ -f "$ENGINE_AGENT" ] || [ "$ENGINE_BY_APP" = true ]; then
+                if [ -e "$ENGINE_STOPPED" ]; then
+                    printf '  Starts when you sign in: no — stopped with --stop, until --start\n'
+                else
+                    printf '  Starts when you sign in: yes\n'
+                fi
+            fi
+            ;;
+        docker-desktop | docker)
+            if [ "$RUNTIME_NAME" = docker-desktop ]; then what="Docker Desktop"; else what="Docker at $DOCKER_HOST"; fi
+            if docker_answers; then
+                say "Runs on: $what $($DOCKER version --format '{{.Server.Version}}' 2>/dev/null) — running"
+                printf '  Its servers use %s GB of memory\n' "$(gib "$(containers_memory)")"
+                raw="$HOME/Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"
+                if [ "$RUNTIME_NAME" = docker-desktop ] && [ -f "$raw" ]; then
+                    printf "  Docker Desktop's disk takes %s GB on this Mac (everything in Docker, not only Mediagg)\n" "$(du -sk "$raw" | awk '{ printf "%.1f", $1 / 1048576 }')"
+                fi
+            else
+                say "Runs on: $what — not running"
+            fi
+            ;;
+        *)
+            if docker_answers; then
+                say "Runs on: Docker Engine $($DOCKER version --format '{{.Server.Version}}' 2>/dev/null), started with the computer by systemd — running"
+                printf '  Its servers use %s GB of memory\n' "$(gib "$(containers_memory)")"
+            else
+                say "Runs on: Docker Engine — not running (see: sudo systemctl status docker)"
+            fi
+            ;;
+    esac
+    exit 0
+}
+# --stop keeps the names of what it stopped, for --start: a service you turned off stays off.
+stopped_list="$HOME/.mediagg/stopped"
+start_stop() {
+    if [ "$RUNTIME" = mediagg ]; then
+        if [ "$mode" = stop ]; then
+            if [ "$dry_run" = true ]; then say "Would stop Mediagg's engine, and with it every server in it; it would not start at sign-in until --start." && exit 0; fi
+            [ -x "$LIMACTL" ] && [ -n "$(engine_status)" ] || fail "Mediagg's engine is not set up on this Mac."
+            : >"$ENGINE_STOPPED"
+            lima stop engine >/dev/null 2>&1 || fail "Mediagg's engine did not stop. See: LIMA_HOME=$ENGINE_HOME $LIMACTL list"
+            say "Mediagg's engine is stopped, and with it every server in it. It stays stopped, also after a restart, until:"
+            printf '    curl -fsSL https://mediagg.app/install.sh | sh -s -- --start\n'
+        else
+            if [ "$dry_run" = true ]; then say "Would start Mediagg's engine, and with it every server in it." && exit 0; fi
+            [ -x "$LIMACTL" ] && [ -n "$(engine_status)" ] || fail "Mediagg's engine is not set up on this Mac."
+            say "Starting Mediagg's engine…"
+            engine_start_now
+            say "Mediagg's engine is running, and every server in it starts with it."
+        fi
+        exit 0
+    fi
+    if [ "$mode" = stop ]; then
+        if [ "$dry_run" = true ]; then say "Would stop Mediagg Server's containers: $(mediagg_containers | paste -sd' ' -)." && exit 0; fi
+        docker_answers || { say "Docker is not running, so neither is Mediagg Server." && exit 0; }
+        names="$($DOCKER ps --format '{{.Names}}' 2>/dev/null | grep -xF "$(mediagg_containers)" || true)"
+        [ -n "$names" ] || { say "Mediagg Server is not running." && exit 0; }
+        mkdir -p "$(dirname "$stopped_list")" && printf '%s\n' "$names" >"$stopped_list"
+        # shellcheck disable=SC2086
+        $DOCKER stop $names >/dev/null
+        say "Stopped: $(printf '%s\n' "$names" | paste -sd' ' -). They stay stopped, also after a restart, until --start."
+    else
+        if [ "$dry_run" = true ]; then say "Would start Mediagg Server's containers." && exit 0; fi
+        if [ "$OS" = macos ] && [ "$RUNTIME_NAME" = docker-desktop ]; then start_docker_macos; elif [ "$OS" = linux ]; then start_docker_linux; fi
+        names="$(cat "$stopped_list" 2>/dev/null || true)"
+        if [ -z "$names" ]; then names="$(mediagg_containers)"; fi
+        [ -n "$names" ] || fail "No Mediagg Server is set up on this computer."
+        # shellcheck disable=SC2086
+        $DOCKER start $names >/dev/null || fail "Not everything started. See: $DOCKER ps -a"
+        rm -f "$stopped_list"
+        say "Started: $(printf '%s\n' "$names" | paste -sd' ' -)."
+    fi
+    exit 0
+}
+if [ "$mode" = status ]; then status_everything; fi
+if [ -n "$mode" ]; then start_stop; fi
+
 # ---------------------------------------------------------------- which Mediagg Server
 # The first question — unless one of them is set up here already and the other is not: then this run
 # is for that one. Without a terminal to ask in, the full stack, as before Lite; so too for Mediagg Server
 # for macOS (MEDIAGG_ENGINE_LIMACTL), which is the full stack's.
-if [ -z "$EDITION" ] && [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then EDITION=full; fi
+if [ -z "$EDITION" ] && [ "$RUN_BY_APP" = true ]; then EDITION=full; fi
 if [ -z "$EDITION" ]; then
     full_there=false
     lite_there=false
@@ -578,13 +1604,14 @@ if [ -z "$EDITION" ]; then
     elif [ "$full_there" = "$lite_there" ] &&
         printf '\033[1m%s\033[0m\n  1  %s\n  2  %s\n' "Which Mediagg Server?" "Mediagg Server" "Mediagg Server Lite" 2>/dev/null >/dev/tty; then
         while :; do
-            printf '1 or 2 (Enter for 1): ' >/dev/tty
-            read -r answer </dev/tty 2>/dev/null || answer=""
+            printf '> ' 2>/dev/null >/dev/tty
+            read -r answer 2>/dev/null </dev/tty || answer=""
             case "$answer" in
                 "" | 1) break ;;
                 2) EDITION=lite && break ;;
             esac
         done
+        printf '\n' 2>/dev/null >/dev/tty
     fi
 fi
 case "$EDITION" in
@@ -649,6 +1676,16 @@ if [ "$OS" = linux ]; then
     if [ -n "${SSH_CONNECTION:-}" ] || [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then headless=true; fi
 fi
 
+# ---------------------------------------------------------------- Docker, or Mediagg's engine
+# Up before the questions below, so what a server here already has is read from its container.
+if [ "$RUNTIME" = mediagg ]; then
+    engine_setup
+elif [ "$dry_run" = false ]; then
+    "install_docker_$OS"
+    "start_docker_$OS"
+    if [ "$OS" = macos ]; then record_only engine docker; fi
+fi
+
 # ---------------------------------------------------------------- where the media goes
 # Asked first, so the manager is only ever given this folder and its own — never the whole home
 # folder, which made macOS ask about Dropbox, Desktop and drives the user never pointed it at. Kept
@@ -656,12 +1693,12 @@ fi
 QUESTION="Which drive or folder may Mediagg Server use? Your media goes in it, or already is. It will only ever see this folder."
 pick_folder_macos() {
     if [ -n "${SSH_CONNECTION:-}" ] || ! command -v osascript >/dev/null 2>&1; then ask_folder; return 0; fi
-    say "Choose the drive or folder Mediagg Server may use — your media goes in it, or already is. It will only ever see that one." >&2
+    say "Choose the drive or folder Mediagg Server may use — your media goes in it, or already is. It will only ever see that one." 2>/dev/null >/dev/tty || return 0
     osascript -e "POSIX path of (choose folder with prompt \"$QUESTION\" default location (path to movies folder))" 2>/dev/null || true
 }
 pick_folder_linux() {
     if [ "$headless" = false ] && command -v zenity >/dev/null 2>&1; then
-        say "Choose the drive or folder Mediagg Server may use — your media goes in it, or already is. It will only ever see that one." >&2
+        say "Choose the drive or folder Mediagg Server may use — your media goes in it, or already is. It will only ever see that one." 2>/dev/null >/dev/tty || return 0
         zenity --file-selection --directory --title="$QUESTION" --filename="$HOME/Videos/" 2>/dev/null || true
         return 0
     fi
@@ -671,18 +1708,18 @@ pick_folder_linux() {
 # itself. bash's own line editor where there is bash: Tab completes a path, as at a prompt; the
 # answer goes through a file, since its editing is drawn on the terminal.
 ask_folder() {
-    { printf '\033[1m%s\033[0m\n' "$QUESTION"; } >/dev/tty 2>/dev/null || return 0
-    read_path "A folder (Tab completes), or Enter for $STACK_HOME/media: "
+    { printf '\033[1m%s\033[0m\n' "$QUESTION"; } 2>/dev/null >/dev/tty || return 0
+    read_path "[$(tilde "$STACK_HOME/media")] "
 }
 read_path() {
     if command -v bash >/dev/null 2>&1; then
         answer_file="$(mktemp)"
-        bash -c 'read -e -r -p "$1" a && printf %s "$a" >"$2"' _ "$1" "$answer_file" </dev/tty >/dev/tty 2>/dev/tty || true
+        bash -c 'read -e -r -p "$1" a && printf %s "$a" >"$2"' _ "$1" "$answer_file" 2>/dev/null </dev/tty >/dev/tty 2>/dev/tty || true
         answer="$(cat "$answer_file" 2>/dev/null || true)"
         rm -f "$answer_file"
     else
-        printf '%s' "$1" >/dev/tty
-        read -r answer </dev/tty 2>/dev/null || answer=""
+        printf '%s' "$1" 2>/dev/null >/dev/tty
+        read -r answer 2>/dev/null </dev/tty || answer=""
     fi
     printf '%s' "$answer"
 }
@@ -696,19 +1733,22 @@ absolute() {
     esac
     printf '%s' "${path%/}"
 }
-# Lite: folders of films, series and music already on this computer, mounted read-only at
-# /data/library/<kind>, where the wizard's boxes for them name them. Mediagg never writes into a folder
-# that was already there. Asked only at the first install, in the terminal; MEDIAGG_FILMS, MEDIAGG_SERIES
-# and MEDIAGG_MUSIC give them ahead, or later.
-ask_existing() {
-    while :; do
-        folder="$(absolute "$(read_path "$1 (Tab completes), or Enter for none: ")")"
-        if [ -z "$folder" ] || [ -d "$folder" ]; then
-            printf '%s' "$folder"
-            return 0
-        fi
-        printf '%s is not a folder.\n' "$folder" >/dev/tty
-    done
+# Lite: the drive or folder it may use, as the full stack is asked — mounted read-only at
+# /data/library/place, so Settings › Media folders › Add a folder can offer any folder inside it, and
+# nothing outside. Asked once, at the first install: Finder's or the desktop's folder picker where there
+# is one, else typed, Enter taking [default]. MEDIAGG_LITE_READS gives it ahead, or a bigger one later.
+pick_place() { # default
+    question="Choose the drive or folder Mediagg Server Lite may use — your media goes in it, or already is. It will only ever see that one."
+    if [ "$OS" = macos ] && [ -z "${SSH_CONNECTION:-}" ] && command -v osascript >/dev/null 2>&1; then
+        say "$question" 2>/dev/null >/dev/tty || { say "$question" >&2; return 0; }
+        osascript -e "POSIX path of (choose folder with prompt \"Which drive or folder may Mediagg Server Lite use?\" default location (POSIX file \"$1\"))" 2>/dev/null || true
+    elif [ "$OS" = linux ] && [ "$headless" = false ] && command -v zenity >/dev/null 2>&1; then
+        say "$question" 2>/dev/null >/dev/tty || { say "$question" >&2; return 0; }
+        zenity --file-selection --directory --title="Which drive or folder may Mediagg Server Lite use?" --filename="$1/" 2>/dev/null || true
+    else
+        { printf '\033[1m%s\033[0m\n' "$question"; } 2>/dev/null >/dev/tty || { say "$question" >&2; return 0; }
+        read_path "[$(tilde "$1")] "
+    fi
 }
 # Mediagg only writes into a folder that is new or empty, or holds nothing but what Mediagg made there
 # itself — or is the one this install already uses ($2). One of yours, with files in it, is refused.
@@ -728,11 +1768,15 @@ if [ "$EDITION" = full ]; then
         old_media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$state" | head -1)"
     fi
     if [ -z "$media" ]; then media="$old_media"; fi
-    if [ -z "$media" ]; then media="$("pick_folder_$OS")"; fi
-    media="$(absolute "$media")"
+    asked_media=false
     if [ -z "$media" ]; then
-        media="$STACK_HOME/media"
-        say "Using $media for your films and series."
+        asked_media=true
+        media="$("pick_folder_$OS")"
+    fi
+    media="$(absolute "$media")"
+    if [ -z "$media" ]; then media="$STACK_HOME/media"; fi
+    if [ "$asked_media" = true ]; then
+        printf '  → %s\n\n' "$media"
     fi
     # Once set up, the folder is the one the server was set up with: moving everything is not offered yet.
     if [ -n "$old_media" ] && [ "$media" != "$old_media" ]; then
@@ -744,7 +1788,7 @@ if [ "$EDITION" = full ]; then
         [ -w "$media" ] || fail "Cannot write to $media. Choose a folder you can write to."
     fi
     case "$media" in
-        /Volumes/*) say "macOS may ask once whether Docker can use that drive — it is the folder you just chose." ;;
+        /Volumes/*) say "macOS may ask once whether Mediagg can use that drive." ;;
     esac
 else
     state="$LITE_HOME/manager/state.json"
@@ -756,6 +1800,25 @@ else
             say "Mediagg Server Lite is not set up yet (from $lite_decided): a setup token."
         fi
     fi
+    # The drive or folder it may use: given, kept from the container that runs now, or asked once. Lite set
+    # up before this was asked has none, and reads what it was given (MEDIAGG_FILMS…) until one is given.
+    # The default: on a Mac ~/Movies, where macOS keeps films — not the whole home folder, whose Desktop and
+    # Documents macOS would ask about; on Linux the home folder.
+    lite_reads="$(absolute "${MEDIAGG_LITE_READS:-}")"
+    if [ -z "$lite_reads" ]; then
+        lite_reads="$($DOCKER inspect -f '{{range .Mounts}}{{if eq .Destination "/data/library/place"}}{{.Source}}{{end}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
+    fi
+    if [ -z "$lite_reads" ] && [ "$lite_has_state" = false ]; then
+        reads_default="$HOME"
+        if [ "$OS" = macos ] && [ -d "$HOME/Movies" ]; then reads_default="$HOME/Movies"; fi
+        lite_reads="$(absolute "$(pick_place "$reads_default")")"
+        if [ -z "$lite_reads" ]; then lite_reads="$reads_default"; fi
+        printf '  → %s\n\n' "$lite_reads"
+    fi
+    if [ -n "$lite_reads" ] && [ ! -d "$lite_reads" ]; then fail "$lite_reads is not a folder. Choose a drive or folder that is there."; fi
+    case "$lite_reads" in
+        /Volumes/*) say "macOS may ask once whether Mediagg can use that drive." ;;
+    esac
     # The folder new files go in: kept from the container that runs now, else asked once, else Lite's own.
     old_media=""
     if [ "$lite_has_state" = true ] || [ -n "$($DOCKER inspect -f '{{.Id}}' "$LITE_NAME" 2>/dev/null || true)" ]; then
@@ -764,102 +1827,30 @@ else
     fi
     media="$(absolute "${MEDIAGG_MEDIA:-}")"
     if [ -z "$media" ] && [ -n "$old_media" ]; then media="$old_media"; fi
-    if [ -z "$media" ] && [ "$lite_has_state" = false ] &&
-        { printf '\033[1m%s\033[0m\n' "Where new films, series and music go, and downloads (a new or empty folder):"; } 2>/dev/null >/dev/tty; then
-        media="$(absolute "$(read_path "A folder (Tab completes), or Enter for $LITE_HOME/media: ")")"
+    if [ -z "$media" ] && [ "$lite_has_state" = false ]; then
+        if { : >/dev/tty; } 2>/dev/null; then
+            media="$(absolute "$(read_path "Where should new films, series and music go? [$(tilde "$LITE_HOME/media")] ")")"
+        else
+            say "Where should new films, series and music go?"
+        fi
+        printf '  → %s\n\n' "$(absolute "${media:-$LITE_HOME/media}")"
     fi
     if [ -z "$media" ]; then media="$LITE_HOME/media"; fi
     check_media_folder "$media" "$old_media"
     if [ -n "$old_media" ] && [ "$media" != "$old_media" ] && has_files "$old_media"; then previous_media="$old_media"; fi
+    # Folders of films, series and music given by name, for scripts: mounted read-only at /data/library/<kind>,
+    # as before the drive or folder was asked — each is offered on Media folders as it is.
     lite_films="$(absolute "${MEDIAGG_FILMS:-}")"
     lite_series="$(absolute "${MEDIAGG_SERIES:-}")"
     lite_music="$(absolute "${MEDIAGG_MUSIC:-}")"
-    lite_asked=false
-    if [ "$lite_has_state" = false ] && [ -z "$lite_films$lite_series$lite_music" ] &&
-        { printf '\033[1m%s\033[0m\n' "Folders you already have, which Mediagg Server Lite only reads:"; } 2>/dev/null >/dev/tty; then
-        lite_asked=true
-        lite_films="$(ask_existing Films)"
-        lite_series="$(ask_existing Series)"
-        lite_music="$(ask_existing Music)"
-    fi
     for folder in "$lite_films" "$lite_series" "$lite_music"; do
         if [ -n "$folder" ] && [ ! -d "$folder" ]; then fail "$folder is not a folder."; fi
         case "$folder" in
-            /Volumes/*) say "macOS may ask once whether Docker can use that drive — it is the folder you just chose." ;;
+            /Volumes/*) say "macOS may ask once whether Mediagg can use that drive." ;;
         esac
     done
 fi
 
-# ---------------------------------------------------------------- Docker
-install_docker_macos() {
-    if command -v docker >/dev/null 2>&1 || [ -d /Applications/Docker.app ]; then return 0; fi
-    case "$(uname -m)" in arm64) arch=arm64 ;; *) arch=amd64 ;; esac
-    say "Mediagg Server runs on Docker Desktop, which is not installed. Installing it now."
-    say "Your Mac will ask for your password once."
-    dmg="$(mktemp -d)/Docker.dmg"
-    curl -fL --progress-bar "https://desktop.docker.com/mac/main/$arch/Docker.dmg" -o "$dmg"
-    sudo hdiutil attach -nobrowse -quiet "$dmg"
-    sudo /Volumes/Docker/Docker.app/Contents/MacOS/install --accept-license --user="$(id -un)" </dev/tty
-    sudo hdiutil detach -quiet /Volumes/Docker
-    # Recorded, not removed by --uninstall: Docker Desktop is an app of its own, which other things use.
-    record docker-desktop installed-by-mediagg
-    rm -f "$dmg"
-}
-start_docker_macos() {
-    if docker info >/dev/null 2>&1; then return 0; fi
-    # Mediagg's own engine (the desktop app's choice): start its VM, not Docker Desktop.
-    if [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then
-        say "Starting Mediagg's engine…"
-        LIMA_HOME="${MEDIAGG_ENGINE_HOME:?}" "$MEDIAGG_ENGINE_LIMACTL" start engine --tty=false >/dev/null 2>&1 ||
-            fail "Mediagg's engine did not start. Open Mediagg Server, or choose Docker Desktop in it."
-        return 0
-    fi
-    say "Starting Docker Desktop…"
-    open -a Docker
-    i=0
-    until docker info >/dev/null 2>&1; do
-        i=$((i + 1))
-        [ "$i" -gt 90 ] && fail "Docker Desktop did not start. Open it once from Applications, then run this again."
-        sleep 2
-    done
-}
-# Docker Engine, from Docker's own install script — it knows Debian, Ubuntu, Raspberry Pi OS, Fedora
-# and the rest. Started with the computer by systemd, so the stack is back after a restart with
-# nobody signed in.
-install_docker_linux() {
-    if command -v docker >/dev/null 2>&1; then return 0; fi
-    say "Mediagg Server runs on Docker, which is not installed. Installing it now with Docker's own install script."
-    if [ -n "$SUDO" ]; then say "It needs your password for sudo."; fi
-    # Its own output is pages of versions and advice; kept, and shown only if it fails.
-    log="$(mktemp)"
-    if ! curl -fsSL https://get.docker.com | $SUDO sh >"$log" 2>&1; then
-        tail -20 "$log" >&2
-        fail "Docker's install script failed (all of its output: $log)."
-    fi
-    rm -f "$log"
-    record docker installed-by-mediagg
-    if [ -n "$SUDO" ]; then
-        $SUDO usermod -aG docker "$(id -un)"
-        record docker-group "$(id -un)"
-        DOCKER="sudo docker"
-    fi
-}
-start_docker_linux() {
-    $SUDO systemctl enable --now docker >/dev/null 2>&1 || $SUDO service docker start >/dev/null 2>&1 || true
-    i=0
-    until $DOCKER info >/dev/null 2>&1; do
-        i=$((i + 1))
-        [ "$i" -gt 30 ] && fail "Docker did not start. See: sudo systemctl status docker"
-        sleep 2
-    done
-    # The manager drives Docker through its socket, where a system Docker keeps it. Rootless Docker
-    # and Docker Desktop for Linux keep theirs elsewhere.
-    [ -S /var/run/docker.sock ] || fail "Mediagg Server needs Docker Engine's socket at /var/run/docker.sock. Rootless Docker and Docker Desktop for Linux are not supported yet."
-}
-if [ "$dry_run" = false ]; then
-    "install_docker_$OS"
-    "start_docker_$OS"
-fi
 
 # ---------------------------------------------------------------- after a restart, and staying awake
 # The dashboard's "Keep this computer awake" switch: the manager is in a container and cannot ask
@@ -876,11 +1867,21 @@ add_items_macos() {
     # macOS will not let a script touch. So a login item of ours opens it, hidden; every container is
     # `restart: unless-stopped`, so once Docker is up the whole stack is back without anyone asking.
     # With Mediagg's own engine (the desktop app passes MEDIAGG_ENGINE_LIMACTL and MEDIAGG_ENGINE_HOME),
-    # the login item starts that engine instead.
+    # the login item starts that engine instead; set up by this script, its own login item does
+    # (app.mediagg.engine, engine_login_item), and this one is not added.
     # Not when the server was stopped in the Mediagg Server app (until it is started there), nor when
     # "Start with this Mac" is off — the app's menu and the stack's Settings make or remove that file.
     agent="$HOME/Library/LaunchAgents/app.mediagg.arrstack.plist"
     mkdir -p "$HOME/Library/LaunchAgents"
+    if [ "$RUNTIME" = mediagg ] && [ "$ENGINE_BY_APP" = false ]; then
+        launchctl bootout "gui/$(id -u)" "$agent" 2>/dev/null || true
+        rm -f "$agent"
+    else
+        add_login_item_macos
+    fi
+    awake_item_macos
+}
+add_login_item_macos() {
     stopped_xml="$(printf '%s' "$stopped_flag" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
     no_start_xml="$(printf '%s' "$no_start_flag" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')"
     if [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then
@@ -937,7 +1938,8 @@ PLIST
     launchctl bootout "gui/$(id -u)" "$agent" 2>/dev/null || true
     launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null || true
     record launchagent app.mediagg.arrstack
-
+}
+awake_item_macos() {
     # macOS's own caffeinate while the file exists — launchd starts it when the file appears, and it
     # ends within 20 seconds of the file going. -i stops idle sleep; -s system sleep, on mains power.
     awake_agent="$HOME/Library/LaunchAgents/app.mediagg.arrstack.awake.plist"
@@ -1016,36 +2018,30 @@ UNIT
 if [ "$EDITION" = full ] && [ "$dry_run" = false ]; then "add_items_$OS"; fi
 
 # ---------------------------------------------------------------- what the manager is told
-# A container cannot see the computer's own addresses, name or time zone, so they are found here
-# and handed in.
-facts_macos() {
-    zone="$(readlink /etc/localtime | sed 's#.*/zoneinfo/##')"
-    # The interface the default route leaves by comes first: the address a phone is handed is the first one.
-    primary="$(route -n get default 2>/dev/null | awk '/interface:/ {print $2}')"
-    addresses="$(for i in ${primary:+$primary} $(ifconfig -l); do ipconfig getifaddr "$i" 2>/dev/null || true; done)"
-    computer="$(scutil --get ComputerName 2>/dev/null || hostname)"
-    # Bonjour announces every Mac by this name; any computer or iPhone on the network resolves it.
-    local_name="${MEDIAGG_LOCAL_NAME:-$(scutil --get LocalHostName 2>/dev/null || true)}"
-    case "$local_name" in "" | *.local) ;; *) local_name="$local_name.local" ;; esac
+# What it runs on, for Settings › Engine: the manager, in a container, cannot see the VM or the Mac.
+# What can change while it runs — CPUs, memory, disk in use — the manager reads itself (Docker's /info,
+# the container's own view); these are what only this script knows.
+runtime_facts() {
+    engine_by=installer
+    if [ "$ENGINE_BY_APP" = true ] || [ "$RUN_BY_APP" = true ]; then engine_by=app; fi
+    engine_home_fact="" engine_cpus_fact="" engine_memory_fact="" engine_disk_fact="" engine_lima_fact="" engine_cli_fact="" engine_login_fact=""
+    engine_docker_fact="$($DOCKER version --format '{{.Server.Version}}' 2>/dev/null || true)"
+    if [ "$RUNTIME" = mediagg ]; then
+        engine_home_fact="$ENGINE_HOME"
+        engine_cpus_fact="${ENGINE_CPUS:-}" engine_memory_fact="${ENGINE_MEMORY:-}" engine_disk_fact="${ENGINE_DISK:-}"
+        engine_lima_fact="$("$LIMACTL" --version 2>/dev/null | awk '{ print $NF }' || true)"
+        engine_cli_fact="$("$(dirname "$LIMACTL")/docker" version --format '{{.Client.Version}}' 2>/dev/null || true)"
+        if [ "$ENGINE_BY_APP" = false ]; then
+            # What engine_fetch put there — in a dry run, what it would.
+            engine_lima_fact="$LIMA_VERSION" engine_cli_fact="$DOCKER_VERSION"
+            engine_login_fact="$ENGINE_AGENT"
+        else
+            engine_login_fact="$HOME/Library/LaunchAgents/app.mediagg.arrstack.plist"
+        fi
+    elif [ "$OS" = macos ] && [ "$RUNTIME_NAME" = docker-desktop ]; then
+        if [ "$EDITION" = lite ]; then engine_login_fact="$HOME/Library/LaunchAgents/app.mediagg.lite.plist"; else engine_login_fact="$HOME/Library/LaunchAgents/app.mediagg.arrstack.plist"; fi
+    fi
 }
-facts_linux() {
-    zone="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
-    if [ -z "$zone" ]; then zone="$(cat /etc/timezone 2>/dev/null || true)"; fi
-    # Docker's own bridges are private addresses too, and no phone can reach them.
-    # The default route's source address comes first: the address a phone is handed is the first one,
-    # and interface order alone puts Wi-Fi ahead of a wired address on a bridge (a Proxmox vmbr0).
-    primary="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1)}')"
-    addresses="$primary
-$(ip -4 -o addr show scope global 2>/dev/null | awk '$2 !~ /^(docker|br-|veth|virbr|cni|flannel)/ {print $4}' | cut -d/ -f1)"
-    computer="$(hostnamectl --pretty 2>/dev/null || true)"
-    if [ -z "$computer" ]; then computer="$(hostname)"; fi
-    # The name Avahi actually announces, from Avahi itself: it renames on a clash (raspberrypi-2.local).
-    # None without Avahi running, and then nothing is promised.
-    local_name="${MEDIAGG_LOCAL_NAME:-$(busctl --system call org.freedesktop.Avahi / org.freedesktop.Avahi.Server GetHostNameFqdn 2>/dev/null \
-        | awk '{gsub(/"/, "", $2); print $2}' || true)}"
-}
-port_taken_macos() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
-port_taken_linux() { ss -Hltn "sport = :$1" 2>/dev/null | grep -q .; }
 # The ports a manager may take: the apps find a Mediagg Server by asking these three on the network
 # (mediagg-kmp StackHello.PORTS, arr/stack/.../StackHandOff.kt) — the two lists must agree.
 MANAGER_PORTS="7979 7980 7981"
@@ -1079,38 +2075,32 @@ started() {
     done
 
     host=localhost
-    also=""
     if [ "$page_on_network" = true ]; then
         host="${addresses%%,*}"
-        # A name reads better than a number, and survives the router handing out a new address; the
-        # number is printed too, for a phone or network that does not resolve .local names.
-        if [ -n "${local_name:-}" ]; then
-            if [ -n "$host" ]; then also="$host"; fi
-            host="$local_name"
-        fi
+        # A name reads better than a number, and survives the router handing out a new address.
+        if [ -n "${local_name:-}" ]; then host="$local_name"; fi
         if [ -z "$host" ]; then host="$(hostname).local"; fi
     fi
-    say ""
+    printf '\n'
+    say "$title is running."
     if [ -n "$token" ]; then
         url="http://$host:$port/setup?token=$token"
         if [ "$headless" = true ]; then
-            say "$title is running. On a computer or phone on the same network, open this link to set it up"
-            say "(it works once, for 30 minutes):"
+            printf '%s\n' "On a computer or phone on the same network, open this link to finish setting it up:"
         else
-            say "$title is running. Open this link to set it up (it works once, for 30 minutes):"
+            printf '%s\n' "Open this link to finish setting it up:"
         fi
     else
         url="http://$host:$port/"
-        say "$title is running:"
+        printf '%s\n' "Its dashboard:"
     fi
-    printf '\n    %s\n' "$url"
-    if [ -n "$also" ]; then printf '    (or %s)\n' "$(printf '%s' "$url" | sed "s#//$host:#//$also:#")"; fi
-    printf '\n'
-    say "Your films and series go in: $media"
-    if [ -n "$kept" ]; then say "$kept"; fi
+    printf '\n    %s\n\n' "$url"
+    if [ "$shortcut_added" = true ]; then printf '%s\n' "$title is now in your Applications folder."; fi
+    if [ -n "$then_line" ]; then printf '%s\n' "$then_line"; fi
     if [ "$DOCKER" = "sudo docker" ]; then
         say "To use docker without sudo yourself, sign out and back in once. The stack does not need it."
     fi
+    announce_network "$port" "${announce_fallback:-$computer}"
     if [ -z "${MEDIAGG_NO_OPEN:-}" ]; then
         if [ "$OS" = macos ]; then
             open "$url" 2>/dev/null || true
@@ -1170,6 +2160,13 @@ install_lite() {
     if [ -n "$lite_films" ]; then set -- "$@" -v "$lite_films:/data/library/films:ro"; fi
     if [ -n "$lite_series" ]; then set -- "$@" -v "$lite_series:/data/library/series:ro"; fi
     if [ -n "$lite_music" ]; then set -- "$@" -v "$lite_music:/data/library/music:ro"; fi
+    # The drive or folder it may use, read-only — not when it is the media folder or inside it, which is
+    # mounted already (writable, at /data/media).
+    case "$lite_reads/" in
+        "" | "/" | "$media"/*) lite_reads_mount="" ;;
+        *) lite_reads_mount="$lite_reads" ;;
+    esac
+    if [ -n "$lite_reads_mount" ]; then set -- "$@" -v "$lite_reads_mount:/data/library/place:ro"; fi
     # Where the mounts are on this computer, so the page names a folder by its real path.
     host_paths="/data=$LITE_HOME"
     if [ "$media" != "$LITE_HOME/media" ]; then host_paths="$host_paths;/data/media=$media"; fi
@@ -1180,6 +2177,7 @@ install_lite() {
     if [ -n "$lite_films" ]; then host_paths="$host_paths;/data/library/films=$lite_films"; fi
     if [ -n "$lite_series" ]; then host_paths="$host_paths;/data/library/series=$lite_series"; fi
     if [ -n "$lite_music" ]; then host_paths="$host_paths;/data/library/music=$lite_music"; fi
+    if [ -n "$lite_reads_mount" ]; then host_paths="$host_paths;/data/library/place=$lite_reads_mount"; fi
     set -- "$@" \
         -e HOST_OS="$OS" \
         -e HOST_USER="$(id -un)" \
@@ -1190,42 +2188,51 @@ install_lite() {
         -e HOST_NAME="$lite_name" \
         -e HOST_LOCAL_NAME="${local_name:-}" \
         -e MANAGER_PORT="$port" \
-        ${new_previous:+-e PREVIOUS_MEDIA="$new_previous"} \
-        "$IMAGE"
+        ${new_previous:+-e PREVIOUS_MEDIA="$new_previous"}
+    runtime_facts
+    set -- "$@" -e MEDIAGG_RUNTIME="$RUNTIME_NAME" -e ENGINE_SET_UP_BY="$engine_by" -e ENGINE_HOME="$engine_home_fact" \
+        -e ENGINE_CPUS="$engine_cpus_fact" -e ENGINE_MEMORY_GB="$engine_memory_fact" -e ENGINE_DISK_GB="$engine_disk_fact" \
+        -e ENGINE_LIMA_VERSION="$engine_lima_fact" -e ENGINE_DOCKER_CLI_VERSION="$engine_cli_fact" \
+        -e ENGINE_DOCKER_VERSION="$engine_docker_fact" -e ENGINE_LOGIN_ITEM="$engine_login_fact" "$IMAGE"
     if [ "$dry_run" = true ]; then
         show "docker run" "$@"
+        if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server Lite" "$port"; fi
+        announce_dry "$port"
         return 0
     fi
 
     mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to."
     mkdir -p "$LITE_HOME" 2>/dev/null || fail "Cannot create $LITE_HOME. Set MEDIAGG_LITE_HOME to a folder you can write to."
+    step "Installing Mediagg Server Lite…"
     if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
-        say "Downloading Mediagg Server Lite…"
-        $DOCKER pull --quiet "$IMAGE" >/dev/null
+        $DOCKER pull --quiet "$IMAGE" >/dev/null || fail "Mediagg Server Lite could not be downloaded. Check this computer is online, then run this again."
     fi
     $DOCKER rm -f "$LITE_NAME" >/dev/null 2>&1 || true
-    $DOCKER run "$@" >/dev/null
-    if [ "$OS" = macos ]; then lite_login_item_macos; fi
+    $DOCKER run "$@" >/dev/null || fail "Mediagg Server Lite did not start. See: $DOCKER logs $LITE_NAME"
+    step_done
+    if [ "$OS" = macos ]; then
+        lite_login_item_macos
+        shortcut_macos "Mediagg Server Lite" "$port"
+    fi
     # For --uninstall: Lite's folder and media folder, and the folders of yours it reads, never deleted.
     record home "$LITE_HOME"
     record media "$media"
-    printf '%s\n' "$lite_films" "$lite_series" "$lite_music" | grep . | while IFS= read -r folder; do record existing "$folder"; done
+    printf '%s\n' "$lite_films" "$lite_series" "$lite_music" "$lite_reads_mount" | grep . | while IFS= read -r folder; do record existing "$folder"; done
     printf '%s\n' "$lite_previous" | sed -n 's#^[^=]*=##p' | while IFS= read -r folder; do record existing "$folder"; done
 
     page_on_network="$headless"
     title="Mediagg Server Lite"
     container="$LITE_NAME"
+    announce_fallback="$lite_name"
     not_started="Mediagg Server Lite did not start."
-    kept=""
+    then_line=""
+    if [ -n "$token" ]; then then_line="Add the films, series and music you already have in Settings › Media folders."; fi
     started
-    if [ "$lite_asked" = false ] && [ -z "$lite_films$lite_series$lite_music" ]; then
-        say "To add folders you already have, run this again with MEDIAGG_FILMS, MEDIAGG_SERIES or MEDIAGG_MUSIC set to them."
-    fi
 }
 # Docker Desktop opened at sign-in, so the container is back after a restart (it is unless-stopped) — as the
 # full stack's login item does. Not for another Docker (DOCKER_HOST) or Mediagg's engine, which start themselves.
 lite_login_item_macos() {
-    if [ -n "${DOCKER_HOST:-}" ] || [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then return 0; fi
+    if [ -n "${DOCKER_HOST:-}" ] || [ "$RUNTIME" = mediagg ]; then return 0; fi
     agent="$HOME/Library/LaunchAgents/app.mediagg.lite.plist"
     mkdir -p "$HOME/Library/LaunchAgents"
     cat >"$agent" <<PLIST
@@ -1259,11 +2266,11 @@ fi
 
 # ---------------------------------------------------------------- the manager
 if [ "$dry_run" = false ]; then
+    step "Installing Mediagg Server…"
     mkdir -p "$STACK_HOME/manager"
     $DOCKER network inspect "$NETWORK" >/dev/null 2>&1 || $DOCKER network create "$NETWORK" >/dev/null
     if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
-        say "Downloading Mediagg Server…"
-        $DOCKER pull --quiet "$IMAGE" >/dev/null
+        $DOCKER pull --quiet "$IMAGE" >/dev/null || fail "Mediagg Server could not be downloaded. Check this computer is online, then run this again."
     fi
 fi
 
@@ -1278,7 +2285,7 @@ fi
 # the engine's VM they look free, and a service put there would never be reached. Lima's own (limactl)
 # are the stack's, and left out.
 busy_ports=""
-if [ "$OS" = macos ] && [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then
+if [ "$OS" = macos ] && [ "$RUNTIME" = mediagg ]; then
     busy_ports="$(lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR > 1 && $1 != "limactl" { n = split($9, a, ":"); print a[n] }' | sort -un | paste -sd, - || true)"
 fi
 
@@ -1288,7 +2295,8 @@ port="$(manager_port "$NAME")" || exit 1
 # the router for a port and use IPv6, rather than behind Docker's NAT (and on a Mac the VM's) — with
 # Mediagg's own engine, Mediagg Server for macOS runs it; on Linux, the manager runs it in containers of
 # its own on the host's network. Either way it reaches the manager's share port where Docker publishes
-# it: on this computer's loopback only. Docker Desktop on a Mac keeps tailcat in the manager's container.
+# it: on this computer's loopback only. Docker Desktop on a Mac, and Mediagg's engine set up by this
+# script (no app to run it on the Mac), keep tailcat in the manager's container.
 share_mode=""
 if [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then
     share_mode=TAILCAT_ON_HOST
@@ -1332,20 +2340,27 @@ set -- -d --name "$NAME" --restart unless-stopped \
     -e PAGE_ON_NETWORK="$page_on_network" \
     -e HOST_BUSY_PORTS="$busy_ports"
 if [ -n "$share_mode" ]; then set -- "$@" -p "127.0.0.1:$share:7980" -e "$share_mode=true" -e "SHARE_PORT=$share"; fi
-set -- "$@" "$IMAGE"
+runtime_facts
+set -- "$@" -e MEDIAGG_RUNTIME="$RUNTIME_NAME" -e ENGINE_SET_UP_BY="$engine_by" -e ENGINE_HOME="$engine_home_fact" \
+    -e ENGINE_CPUS="$engine_cpus_fact" -e ENGINE_MEMORY_GB="$engine_memory_fact" -e ENGINE_DISK_GB="$engine_disk_fact" \
+    -e ENGINE_LIMA_VERSION="$engine_lima_fact" -e ENGINE_DOCKER_CLI_VERSION="$engine_cli_fact" \
+    -e ENGINE_DOCKER_VERSION="$engine_docker_fact" -e ENGINE_LOGIN_ITEM="$engine_login_fact" "$IMAGE"
 if [ "$dry_run" = true ]; then
     show "docker run" "$@"
+    if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server" "$port"; fi
+    announce_dry "$port"
     exit 0
 fi
 $DOCKER rm -f "$NAME" >/dev/null 2>&1 || true
-$DOCKER run "$@" >/dev/null
+$DOCKER run "$@" >/dev/null || fail "Mediagg Server did not start. See: $DOCKER logs $NAME"
+step_done
+if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server" "$port"; fi
 # For --uninstall: the stack's folder, its media folder, and Mediagg's engine when it runs on it.
 record home "$STACK_HOME"
 record media "$media"
-if [ -n "${MEDIAGG_ENGINE_HOME:-}" ]; then record engine "$MEDIAGG_ENGINE_HOME"; fi
 
 title="Mediagg Server"
 container="$NAME"
 not_started="The manager did not start."
-kept="Your password and every service's API key are kept in: $state (only your account can read it)"
+then_line=""
 started
