@@ -3,7 +3,13 @@
 # in your browser.
 #
 #   curl -fsSL https://mediagg.app/install.sh | sh
+#   curl -fsSL https://mediagg.app/install.sh | sh -s -- --lite          Mediagg Server Lite, unasked
 #   curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall
+#   sh install.sh --dry-run                                               prints the `docker run`, changes nothing
+#
+# Its first question is which: Mediagg Server, or Mediagg Server Lite — one container, the bible's
+# docs/11-lite-server.md. MEDIAGG_EDITION (full or lite) or --lite answers it ahead; once one is set
+# up here, a run again is for that one and asks nothing.
 #
 # Running it again is safe: it restarts the manager on the newest version and keeps everything.
 # macOS and Linux; Windows follows. What differs between them is in the functions below, named by
@@ -14,15 +20,74 @@ IMAGE="${MEDIAGG_IMAGE:-ghcr.io/m3ugoat/mediagg-arr-stack:latest}"
 STACK_HOME="${MEDIAGG_STACK_HOME:-$HOME/MediaggStack}"
 NAME="mediagg-manager"
 NETWORK="mediagg"
+# Mediagg Server Lite: one container, its folder at /data. MEDIAGG_IMAGE replaces its image too.
+LITE_IMAGE="${MEDIAGG_IMAGE:-ghcr.io/m3ugoat/mediagg-arr-stack-lite:latest}"
+LITE_HOME="${MEDIAGG_LITE_HOME:-$HOME/MediaggLite}"
+LITE_NAME="${MEDIAGG_LITE_NAME:-mediagg-lite}"
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 ask() { printf '%s [y/N] ' "$1"; read -r answer </dev/tty 2>/dev/null || answer=""; [ "$answer" = "y" ] || [ "$answer" = "Y" ]; }
+# A `docker run` as it would be made, quoted to paste: --dry-run's output.
+show() {
+    printf '%s' "$1"
+    shift
+    for word in "$@"; do
+        case "$word" in
+            *[!A-Za-z0-9_./:=,@%+-]* | "") printf " '%s'" "$(printf '%s' "$word" | sed "s/'/'\\\\''/g")" ;;
+            *) printf ' %s' "$word" ;;
+        esac
+    done
+    printf '\n'
+}
+
+EDITION="${MEDIAGG_EDITION:-}"
+uninstall=false
+dry_run=false
+for option in "$@"; do
+    case "$option" in
+        --uninstall) uninstall=true ;;
+        --lite) EDITION=lite ;;
+        --dry-run) dry_run=true ;;
+        *) fail "Unknown option: $option. There are --lite, --dry-run and --uninstall." ;;
+    esac
+done
 
 case "$(uname -s)" in
     Darwin) OS=macos ;;
     Linux) OS=linux ;;
     *) fail "Mediagg Server installs on macOS and Linux for now." ;;
+esac
+
+# ---------------------------------------------------------------- which Mediagg Server
+# The first question — unless one of them is set up here already and the other is not: then this run
+# is for that one. Without a terminal to ask in, the full stack, as before Lite; so too for Mediagg Server
+# for macOS (MEDIAGG_ENGINE_LIMACTL), which is the full stack's.
+if [ -z "$EDITION" ] && [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then EDITION=full; fi
+if [ -z "$EDITION" ]; then
+    full_there=false
+    lite_there=false
+    if [ -f "$STACK_HOME/manager/state.json" ]; then full_there=true; fi
+    if [ -f "$LITE_HOME/manager/state.json" ]; then lite_there=true; fi
+    EDITION=full
+    if [ "$lite_there" = true ] && [ "$full_there" = false ]; then
+        EDITION=lite
+    elif [ "$full_there" = "$lite_there" ] &&
+        printf '\033[1m%s\033[0m\n  1  %s\n  2  %s\n' "Which Mediagg Server?" "Mediagg Server" "Mediagg Server Lite" 2>/dev/null >/dev/tty; then
+        while :; do
+            printf '1 or 2 (Enter for 1): ' >/dev/tty
+            read -r answer </dev/tty 2>/dev/null || answer=""
+            case "$answer" in
+                "" | 1) break ;;
+                2) EDITION=lite && break ;;
+            esac
+        done
+    fi
+fi
+case "$EDITION" in
+    full) ;;
+    lite) IMAGE="$LITE_IMAGE" ;;
+    *) fail "MEDIAGG_EDITION is \"$EDITION\": it must be full or lite." ;;
 esac
 
 # On Linux, Docker is the system's: the script asks sudo for what needs it, and runs `docker` itself
@@ -62,10 +127,38 @@ remove_added_linux() {
         $SUDO systemctl daemon-reload || true
     fi
 }
-if [ "${1:-}" = "--uninstall" ]; then
+# Lite: its container and qBittorrent's volume, its login item, and — asked — its folder. Folders of yours
+# it read are not in it, and are never touched.
+if [ "$uninstall" = true ] && [ "$EDITION" = lite ]; then
+    say "Removing Mediagg Server Lite…"
+    if $DOCKER info >/dev/null 2>&1; then
+        $DOCKER rm -f "$LITE_NAME" >/dev/null 2>&1 || true
+        $DOCKER volume rm "$LITE_NAME-qbittorrent" >/dev/null 2>&1 || true
+    fi
+    if [ "$OS" = macos ]; then
+        launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/app.mediagg.lite.plist" 2>/dev/null || true
+        rm -f "$HOME/Library/LaunchAgents/app.mediagg.lite.plist"
+    fi
+    if [ -d "$LITE_HOME" ]; then
+        rm="rm"
+        if [ "$OS" = linux ]; then rm="$SUDO rm"; fi
+        if ask "Delete $LITE_HOME — Mediagg Server Lite's settings and password?"; then
+            if [ ! -d "$LITE_HOME/media" ] || ask "Delete your films, series and music in $LITE_HOME/media too?"; then
+                $rm -rf "$LITE_HOME"
+            else
+                find "$LITE_HOME" -mindepth 1 -maxdepth 1 ! -path "$LITE_HOME/media" -exec $rm -rf {} +
+            fi
+        fi
+    fi
+    say "Mediagg Server Lite is removed. Docker stays installed; other things may use it."
+    exit 0
+fi
+if [ "$uninstall" = true ]; then
     say "Removing Mediagg Server…"
     if $DOCKER info >/dev/null 2>&1; then
-        ids="$($DOCKER ps -aq --filter label=app.mediagg.stack)"
+        # Lite's container is labelled too (app.mediagg.stack=lite), and is not this stack's.
+        lite_ids="$($DOCKER ps -aq --filter label=app.mediagg.stack=lite)"
+        ids="$($DOCKER ps -aq --filter label=app.mediagg.stack | grep -vxF "${lite_ids:-none}" || true)"
         if [ -n "$ids" ]; then $DOCKER rm -f $ids >/dev/null; fi
         $DOCKER network rm "$NETWORK" >/dev/null 2>&1 || true
     fi
@@ -137,40 +230,84 @@ pick_folder_linux() {
 # answer goes through a file, since its editing is drawn on the terminal.
 ask_folder() {
     { printf '\033[1m%s\033[0m\n' "$QUESTION"; } >/dev/tty 2>/dev/null || return 0
-    prompt="A folder (Tab completes), or Enter for $STACK_HOME/media: "
+    read_path "A folder (Tab completes), or Enter for $STACK_HOME/media: "
+}
+read_path() {
     if command -v bash >/dev/null 2>&1; then
         answer_file="$(mktemp)"
-        bash -c 'read -e -r -p "$1" a && printf %s "$a" >"$2"' _ "$prompt" "$answer_file" </dev/tty >/dev/tty 2>/dev/tty || true
+        bash -c 'read -e -r -p "$1" a && printf %s "$a" >"$2"' _ "$1" "$answer_file" </dev/tty >/dev/tty 2>/dev/tty || true
         answer="$(cat "$answer_file" 2>/dev/null || true)"
         rm -f "$answer_file"
     else
-        printf '%s' "$prompt" >/dev/tty
+        printf '%s' "$1" >/dev/tty
         read -r answer </dev/tty 2>/dev/null || answer=""
     fi
     printf '%s' "$answer"
 }
-state="$STACK_HOME/manager/state.json"
-media="${MEDIAGG_MEDIA:-}"
-if [ -z "$media" ] && [ -f "$state" ]; then
-    media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$state" | head -1)"
+# A path as typed — ~, or relative to here — made absolute, without its last /.
+absolute() {
+    case "$1" in
+        "~") path="$HOME" ;;
+        "~/"*) path="$HOME/${1#"~/"}" ;;
+        "" | /*) path="$1" ;;
+        *) path="$PWD/$1" ;;
+    esac
+    printf '%s' "${path%/}"
+}
+# Lite: folders of films, series and music already on this computer, mounted read-only at
+# /data/library/<kind>, where the wizard's boxes for them name them. Mediagg never writes into a folder
+# that was already there. Asked only at the first install, in the terminal; MEDIAGG_FILMS, MEDIAGG_SERIES
+# and MEDIAGG_MUSIC give them ahead, or later.
+ask_existing() {
+    while :; do
+        folder="$(absolute "$(read_path "$1 (Tab completes), or Enter for none: ")")"
+        if [ -z "$folder" ] || [ -d "$folder" ]; then
+            printf '%s' "$folder"
+            return 0
+        fi
+        printf '%s is not a folder.\n' "$folder" >/dev/tty
+    done
+}
+if [ "$EDITION" = full ]; then
+    state="$STACK_HOME/manager/state.json"
+    media="${MEDIAGG_MEDIA:-}"
+    if [ -z "$media" ] && [ -f "$state" ]; then
+        media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$state" | head -1)"
+    fi
+    if [ -z "$media" ]; then media="$("pick_folder_$OS")"; fi
+    media="$(absolute "$media")"
+    if [ -z "$media" ]; then
+        media="$STACK_HOME/media"
+        say "Using $media for your films and series."
+    fi
+    if [ "$dry_run" = false ]; then
+        mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to — for a drive, its folder under /media or /mnt."
+        [ -w "$media" ] || fail "Cannot write to $media. Choose a folder you can write to."
+    fi
+    case "$media" in
+        /Volumes/*) say "macOS may ask once whether Docker can use that drive — it is the folder you just chose." ;;
+    esac
+else
+    state="$LITE_HOME/manager/state.json"
+    media="$LITE_HOME/media"
+    lite_films="$(absolute "${MEDIAGG_FILMS:-}")"
+    lite_series="$(absolute "${MEDIAGG_SERIES:-}")"
+    lite_music="$(absolute "${MEDIAGG_MUSIC:-}")"
+    lite_asked=false
+    if [ ! -f "$state" ] && [ -z "$lite_films$lite_series$lite_music" ] &&
+        { printf '\033[1m%s\033[0m\n' "Folders you already have, which Mediagg Server Lite only reads:"; } 2>/dev/null >/dev/tty; then
+        lite_asked=true
+        lite_films="$(ask_existing Films)"
+        lite_series="$(ask_existing Series)"
+        lite_music="$(ask_existing Music)"
+    fi
+    for folder in "$lite_films" "$lite_series" "$lite_music"; do
+        if [ -n "$folder" ] && [ ! -d "$folder" ]; then fail "$folder is not a folder."; fi
+        case "$folder" in
+            /Volumes/*) say "macOS may ask once whether Docker can use that drive — it is the folder you just chose." ;;
+        esac
+    done
 fi
-if [ -z "$media" ]; then media="$("pick_folder_$OS")"; fi
-case "$media" in
-    "~") media="$HOME" ;;
-    "~/"*) media="$HOME/${media#"~/"}" ;;
-    "" | /*) ;;
-    *) media="$PWD/$media" ;;
-esac
-media="${media%/}"
-if [ -z "$media" ]; then
-    media="$STACK_HOME/media"
-    say "Using $media for your films and series."
-fi
-mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to — for a drive, its folder under /media or /mnt."
-[ -w "$media" ] || fail "Cannot write to $media. Choose a folder you can write to."
-case "$media" in
-    /Volumes/*) say "macOS may ask once whether Docker can use that drive — it is the folder you just chose." ;;
-esac
 
 # ---------------------------------------------------------------- Docker
 install_docker_macos() {
@@ -234,8 +371,10 @@ start_docker_linux() {
     # and Docker Desktop for Linux keep theirs elsewhere.
     [ -S /var/run/docker.sock ] || fail "Mediagg Server needs Docker Engine's socket at /var/run/docker.sock. Rootless Docker and Docker Desktop for Linux are not supported yet."
 }
-"install_docker_$OS"
-"start_docker_$OS"
+if [ "$dry_run" = false ]; then
+    "install_docker_$OS"
+    "start_docker_$OS"
+fi
 
 # ---------------------------------------------------------------- after a restart, and staying awake
 # The dashboard's "Keep this computer awake" switch: the manager is in a container and cannot ask
@@ -246,7 +385,7 @@ awake_flag="$STACK_HOME/manager/keep-awake"
 # script starts it, so the file goes.
 stopped_flag="$STACK_HOME/stopped"
 no_start_flag="$STACK_HOME/manager/no-start-at-login"
-rm -f "$stopped_flag"
+if [ "$EDITION" = full ] && [ "$dry_run" = false ]; then rm -f "$stopped_flag"; fi
 add_items_macos() {
     # Docker Desktop does not start at sign-in unless told to, and its own setting lives in a file
     # macOS will not let a script touch. So a login item of ours opens it, hidden; every container is
@@ -385,7 +524,7 @@ UNIT
     $SUDO systemctl daemon-reload
     $SUDO systemctl enable --now mediagg-awake.path >/dev/null 2>&1 || say "Could not start the keep-awake service; see: systemctl status mediagg-awake.path"
 }
-"add_items_$OS"
+if [ "$EDITION" = full ] && [ "$dry_run" = false ]; then "add_items_$OS"; fi
 
 # ---------------------------------------------------------------- what the manager is told
 # A container cannot see the computer's own addresses, name or time zone, so they are found here
@@ -418,22 +557,198 @@ $(ip -4 -o addr show scope global 2>/dev/null | awk '$2 !~ /^(docker|br-|veth|vi
 }
 port_taken_macos() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 port_taken_linux() { ss -Hltn "sport = :$1" 2>/dev/null | grep -q .; }
+# The ports a manager may take: the apps find a Mediagg Server by asking these three on the network
+# (mediagg-kmp StackHello.PORTS, arr/stack/.../StackHandOff.kt) — the two lists must agree.
+MANAGER_PORTS="7979 7980 7981"
+# manager_port NAME: the manager's port, in MANAGER_PORTS. The one the container NAME already publishes
+# stays, if it is in the list; otherwise the first free one. All taken by others: stops, nothing changed.
+manager_port() {
+    current="$($DOCKER port "$1" 7979/tcp 2>/dev/null | sed -n 's/.*:\([0-9][0-9]*\)$/\1/p' | head -1 || true)"
+    for candidate in $MANAGER_PORTS; do
+        if [ "$candidate" = "$current" ]; then echo "$candidate"; return 0; fi
+    done
+    for candidate in $MANAGER_PORTS; do
+        if ! "port_taken_$OS" "$candidate" || $DOCKER port "$1" 2>/dev/null | grep -q ":$candidate\$"; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    in_use=""
+    for candidate in $MANAGER_PORTS; do in_use="$in_use $candidate"; done
+    fail "Ports$in_use are all in use by other programs. The apps only look for Mediagg Server on these three, so it cannot be set up on another. Stop what uses one of them, then run this again."
+}
 "facts_$OS"
 addresses="$(printf '%s\n' $addresses | awk '!seen[$0]++' | grep -E '^(192\.168|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | paste -sd, - || true)"
 
-# ---------------------------------------------------------------- the manager
-mkdir -p "$STACK_HOME/manager"
-$DOCKER network inspect "$NETWORK" >/dev/null 2>&1 || $DOCKER network create "$NETWORK" >/dev/null
+# The page is up: wait for it, then print its link — a one-time setup link while it is unclaimed — and open it.
+started() {
+    i=0
+    until curl -fs -o /dev/null "http://127.0.0.1:$port/login"; do
+        i=$((i + 1))
+        [ "$i" -gt 60 ] && fail "$not_started See: $DOCKER logs $container"
+        sleep 1
+    done
 
-if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
-    say "Downloading Mediagg Server…"
-    $DOCKER pull --quiet "$IMAGE" >/dev/null
+    host=localhost
+    also=""
+    if [ "$page_on_network" = true ]; then
+        host="${addresses%%,*}"
+        # A name reads better than a number, and survives the router handing out a new address; the
+        # number is printed too, for a phone or network that does not resolve .local names.
+        if [ -n "${local_name:-}" ]; then
+            if [ -n "$host" ]; then also="$host"; fi
+            host="$local_name"
+        fi
+        if [ -z "$host" ]; then host="$(hostname).local"; fi
+    fi
+    say ""
+    if [ -n "$token" ]; then
+        url="http://$host:$port/setup?token=$token"
+        if [ "$headless" = true ]; then
+            say "$title is running. On a computer or phone on the same network, open this link to set it up"
+            say "(it works once, for 30 minutes):"
+        else
+            say "$title is running. Open this link to set it up (it works once, for 30 minutes):"
+        fi
+    else
+        url="http://$host:$port/"
+        say "$title is running:"
+    fi
+    printf '\n    %s\n' "$url"
+    if [ -n "$also" ]; then printf '    (or %s)\n' "$(printf '%s' "$url" | sed "s#//$host:#//$also:#")"; fi
+    printf '\n'
+    say "Your films and series go in: $media"
+    say "$kept"
+    if [ "$DOCKER" = "sudo docker" ]; then
+        say "To use docker without sudo yourself, sign out and back in once. The stack does not need it."
+    fi
+    if [ -z "${MEDIAGG_NO_OPEN:-}" ]; then
+        if [ "$OS" = macos ]; then
+            open "$url" 2>/dev/null || true
+        elif [ "$headless" = false ] && command -v xdg-open >/dev/null 2>&1; then
+            xdg-open "$url" >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+# ---------------------------------------------------------------- Mediagg Server Lite
+# One container (the bible's docs/11-lite-server.md): the manager, qBittorrent-nox, gonic and tailcat in it.
+# No Docker socket, no network of its own, and no share port to publish: tailcat runs inside it. Its page
+# is on the network from the start. qBittorrent's profile is in a volume, not the folder: on a folder
+# Docker Desktop shares from the Mac, qBittorrent quits (open issue 126).
+install_lite() {
+    # The name it was given stays; at first, the computer's with Lite after it, apart from a full stack's here.
+    lite_name="$($DOCKER inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$LITE_NAME" 2>/dev/null | sed -n 's/^HOST_NAME=//p' | head -1 || true)"
+    if [ -z "$lite_name" ]; then lite_name="$computer Lite"; fi
+    # The folders it read before stay, unless given anew.
+    mounts="$($DOCKER inspect -f '{{range .Mounts}}{{.Destination}}={{.Source}}{{"\n"}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
+    if [ -z "$lite_films" ]; then lite_films="$(printf '%s\n' "$mounts" | sed -n 's#^/data/library/films=##p')"; fi
+    if [ -z "$lite_series" ]; then lite_series="$(printf '%s\n' "$mounts" | sed -n 's#^/data/library/series=##p')"; fi
+    if [ -z "$lite_music" ]; then lite_music="$(printf '%s\n' "$mounts" | sed -n 's#^/data/library/music=##p')"; fi
+
+    port="$(manager_port "$LITE_NAME")" || exit 1
+    # The peers' port for downloads, TCP and UDP.
+    peer=6881
+    while "port_taken_$OS" "$peer" && ! $DOCKER port "$LITE_NAME" 2>/dev/null | grep -q ":$peer\$"; do
+        peer=$((peer + 1))
+    done
+
+    token=""
+    if ! grep -q '"dashboardPasswordHash": "[^"]' "$state" 2>/dev/null; then
+        token="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20)"
+        if [ "$dry_run" = true ]; then token="<one-time token>"; fi
+    fi
+
+    set -- -d --name "$LITE_NAME" --restart unless-stopped \
+        -p "$port:7979" -p "$peer:6881" -p "$peer:6881/udp" \
+        -v "$LITE_HOME:/data" \
+        -v "$LITE_NAME-qbittorrent:/data/manager/qbittorrent"
+    if [ -n "$lite_films" ]; then set -- "$@" -v "$lite_films:/data/library/films:ro"; fi
+    if [ -n "$lite_series" ]; then set -- "$@" -v "$lite_series:/data/library/series:ro"; fi
+    if [ -n "$lite_music" ]; then set -- "$@" -v "$lite_music:/data/library/music:ro"; fi
+    set -- "$@" \
+        -e HOST_OS="$OS" \
+        -e HOST_USER="$(id -un)" \
+        -e TZ="${zone:-Etc/UTC}" \
+        -e SETUP_TOKEN="$token" \
+        -e HOST_ADDRESSES="$addresses" \
+        -e HOST_NAME="$lite_name" \
+        -e HOST_LOCAL_NAME="${local_name:-}" \
+        -e MANAGER_PORT="$port" \
+        "$IMAGE"
+    if [ "$dry_run" = true ]; then
+        show "docker run" "$@"
+        return 0
+    fi
+
+    mkdir -p "$LITE_HOME" 2>/dev/null || fail "Cannot create $LITE_HOME. Set MEDIAGG_LITE_HOME to a folder you can write to."
+    if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
+        say "Downloading Mediagg Server Lite…"
+        $DOCKER pull --quiet "$IMAGE" >/dev/null
+    fi
+    $DOCKER rm -f "$LITE_NAME" >/dev/null 2>&1 || true
+    $DOCKER run "$@" >/dev/null
+    if [ "$OS" = macos ]; then lite_login_item_macos; fi
+
+    page_on_network="$headless"
+    title="Mediagg Server Lite"
+    container="$LITE_NAME"
+    not_started="Mediagg Server Lite did not start."
+    kept="Your password is kept in: $state (only your account can read it)"
+    started
+    if [ "$lite_asked" = false ] && [ -z "$lite_films$lite_series$lite_music" ]; then
+        say "To add folders you already have, run this again with MEDIAGG_FILMS, MEDIAGG_SERIES or MEDIAGG_MUSIC set to them."
+    fi
+}
+# Docker Desktop opened at sign-in, so the container is back after a restart (it is unless-stopped) — as the
+# full stack's login item does. Not for another Docker (DOCKER_HOST) or Mediagg's engine, which start themselves.
+lite_login_item_macos() {
+    if [ -n "${DOCKER_HOST:-}" ] || [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then return 0; fi
+    agent="$HOME/Library/LaunchAgents/app.mediagg.lite.plist"
+    mkdir -p "$HOME/Library/LaunchAgents"
+    cat >"$agent" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>app.mediagg.lite</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/open</string>
+        <string>-g</string>
+        <string>-j</string>
+        <string>-a</string>
+        <string>Docker</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+    launchctl bootout "gui/$(id -u)" "$agent" 2>/dev/null || true
+    launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null || true
+}
+if [ "$EDITION" = lite ]; then
+    install_lite
+    exit 0
+fi
+
+# ---------------------------------------------------------------- the manager
+if [ "$dry_run" = false ]; then
+    mkdir -p "$STACK_HOME/manager"
+    $DOCKER network inspect "$NETWORK" >/dev/null 2>&1 || $DOCKER network create "$NETWORK" >/dev/null
+    if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
+        say "Downloading Mediagg Server…"
+        $DOCKER pull --quiet "$IMAGE" >/dev/null
+    fi
 fi
 
 # A token only while the stack is unclaimed; afterwards the page asks for the login instead.
 token=""
 if ! grep -q '"dashboardPasswordHash": "[^"]' "$state" 2>/dev/null; then
     token="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20)"
+    if [ "$dry_run" = true ]; then token="<one-time token>"; fi
 fi
 
 # With Mediagg's own engine, ports other programs on this Mac listen on — Docker Desktop's, say: inside
@@ -444,10 +759,26 @@ if [ "$OS" = macos ] && [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then
     busy_ports="$(lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR > 1 && $1 != "limactl" { n = split($9, a, ":"); print a[n] }' | sort -un | paste -sd, - || true)"
 fi
 
-port=7979
-while "port_taken_$OS" "$port" && ! $DOCKER port "$NAME" 2>/dev/null | grep -q ":$port\$"; do
-    port=$((port + 1))
-done
+port="$(manager_port "$NAME")" || exit 1
+
+# Sharing through tailcat (PROTOCOL.md): tailcat runs on the computer's own network, where it can ask
+# the router for a port and use IPv6, rather than behind Docker's NAT (and on a Mac the VM's) — with
+# Mediagg's own engine, Mediagg Server for macOS runs it; on Linux, the manager runs it in containers of
+# its own on the host's network. Either way it reaches the manager's share port where Docker publishes
+# it: on this computer's loopback only. Docker Desktop on a Mac keeps tailcat in the manager's container.
+share_mode=""
+if [ -n "${MEDIAGG_ENGINE_LIMACTL:-}" ]; then
+    share_mode=TAILCAT_ON_HOST
+elif [ "$OS" = linux ]; then
+    share_mode=TAILCAT_SIDECAR
+fi
+if [ -n "$share_mode" ]; then
+    # Outside MANAGER_PORTS: a share port there would take one from a Lite on this computer.
+    share=7982
+    while "port_taken_$OS" "$share" && ! $DOCKER port "$NAME" 2>/dev/null | grep -q ":$share\$"; do
+        share=$((share + 1))
+    done
+fi
 
 # Set up from another computer once, it stays reached that way, whichever session runs this again:
 # its links are all at the network address.
@@ -457,8 +788,7 @@ if grep -q '"pageOnNetwork": true' "$state" 2>/dev/null; then page_on_network=tr
 # Phones and TVs keep reaching it after a re-run if they were let in before.
 bind=127.0.0.1
 if grep -q '"network": true' "$state" 2>/dev/null || [ "$page_on_network" = true ]; then bind=0.0.0.0; fi
-$DOCKER rm -f "$NAME" >/dev/null 2>&1 || true
-$DOCKER run -d --name "$NAME" --restart unless-stopped \
+set -- -d --name "$NAME" --restart unless-stopped \
     --network "$NETWORK" \
     --label app.mediagg.stack=manager \
     -p "$bind:$port:7979" \
@@ -477,53 +807,18 @@ $DOCKER run -d --name "$NAME" --restart unless-stopped \
     -e HOST_LOCAL_NAME="${local_name:-}" \
     -e MANAGER_PORT="$port" \
     -e PAGE_ON_NETWORK="$page_on_network" \
-    -e HOST_BUSY_PORTS="$busy_ports" \
-    "$IMAGE" >/dev/null
+    -e HOST_BUSY_PORTS="$busy_ports"
+if [ -n "$share_mode" ]; then set -- "$@" -p "127.0.0.1:$share:7980" -e "$share_mode=true" -e "SHARE_PORT=$share"; fi
+set -- "$@" "$IMAGE"
+if [ "$dry_run" = true ]; then
+    show "docker run" "$@"
+    exit 0
+fi
+$DOCKER rm -f "$NAME" >/dev/null 2>&1 || true
+$DOCKER run "$@" >/dev/null
 
-i=0
-until curl -fs -o /dev/null "http://127.0.0.1:$port/login"; do
-    i=$((i + 1))
-    [ "$i" -gt 60 ] && fail "The manager did not start. See: $DOCKER logs $NAME"
-    sleep 1
-done
-
-host=localhost
-also=""
-if [ "$page_on_network" = true ]; then
-    host="${addresses%%,*}"
-    # A name reads better than a number, and survives the router handing out a new address; the
-    # number is printed too, for a phone or network that does not resolve .local names.
-    if [ -n "${local_name:-}" ]; then
-        if [ -n "$host" ]; then also="$host"; fi
-        host="$local_name"
-    fi
-    if [ -z "$host" ]; then host="$(hostname).local"; fi
-fi
-say ""
-if [ -n "$token" ]; then
-    url="http://$host:$port/setup?token=$token"
-    if [ "$headless" = true ]; then
-        say "Mediagg Server is running. On a computer or phone on the same network, open this link to set it up"
-        say "(it works once, for 30 minutes):"
-    else
-        say "Mediagg Server is running. Open this link to set it up (it works once, for 30 minutes):"
-    fi
-else
-    url="http://$host:$port/"
-    say "Mediagg Server is running:"
-fi
-printf '\n    %s\n' "$url"
-if [ -n "$also" ]; then printf '    (or %s)\n' "$(printf '%s' "$url" | sed "s#//$host:#//$also:#")"; fi
-printf '\n'
-say "Your films and series go in: $media"
-say "Your password and every service's API key are kept in: $state (only your account can read it)"
-if [ "$DOCKER" = "sudo docker" ]; then
-    say "To use docker without sudo yourself, sign out and back in once. The stack does not need it."
-fi
-if [ -z "${MEDIAGG_NO_OPEN:-}" ]; then
-    if [ "$OS" = macos ]; then
-        open "$url" 2>/dev/null || true
-    elif [ "$headless" = false ] && command -v xdg-open >/dev/null 2>&1; then
-        xdg-open "$url" >/dev/null 2>&1 || true
-    fi
-fi
+title="Mediagg Server"
+container="$NAME"
+not_started="The manager did not start."
+kept="Your password and every service's API key are kept in: $state (only your account can read it)"
+started
