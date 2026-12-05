@@ -48,16 +48,13 @@ Your devices never need the dashboard — the code does it.
 `Uninstall, keep settings` or `Uninstall and delete settings`. A switch in your library does the same
 for what it turned on.
 
-**Everything:** under `Settings`, `Uninstall Mediagg Server`. It uninstalls every service, deletes
-their settings and keys, and removes the dashboard. **Your films and series stay**; if they are inside
-`MediaggStack`, a box — `Delete my films and series too` — deletes them as well. Then, to remove what the
-install command added to the computer — on a Mac two small login items, one starting Docker Desktop
-when you sign in and one keeping the Mac awake; on Linux the small service that keeps it awake — run:
+**Everything:** one command removes Mediagg Server or Mediagg Server Lite, whichever is on the
+computer, with everything it added. `Settings` › `Remove this server` shows it to copy:
 
 ```
 curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall
 ```
 
-That command on its own also uninstalls everything, if the dashboard is not there any more, and asks
-before it deletes any folder. Docker stays installed: on a Mac remove Docker Desktop from Applications
-if nothing else uses it.
+It asks once whether to delete your films, series and music too; No keeps them. Folders you added
+are never deleted. On a Mac, Mediagg Server's menu has `Uninstall Mediagg Server…`, which runs the
+same. Docker stays installed: on a Mac remove Docker Desktop from Applications if nothing else uses it.
