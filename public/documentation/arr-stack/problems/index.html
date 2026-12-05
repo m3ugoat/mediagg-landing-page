@@ -86,9 +86,9 @@
 <p>Your devices never need the dashboard — the code does it.</p>
 <h2 id="removing-it">Removing it</h2>
 <p><strong>One service:</strong> under <code>Settings</code>, in <code>All services</code>, its <code>•••</code> → <code>Uninstall, keep settings</code> or <code>Uninstall and delete settings</code>. A switch in your library does the same for what it turned on.</p>
-<p><strong>Everything:</strong> under <code>Settings</code>, <code>Uninstall Mediagg Server</code>. It uninstalls every service, deletes their settings and keys, and removes the dashboard. <strong>Your films and series stay</strong>; if they are inside <code>MediaggStack</code>, a box — <code>Delete my films and series too</code> — deletes them as well. Then, to remove what the install command added to the computer — on a Mac two small login items, one starting Docker Desktop when you sign in and one keeping the Mac awake; on Linux the small service that keeps it awake — run:</p>
+<p><strong>Everything:</strong> one command removes Mediagg Server or Mediagg Server Lite, whichever is on the computer, with everything it added. <code>Settings</code> › <code>Remove this server</code> shows it to copy:</p>
 <pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall</code></pre>
-<p>That command on its own also uninstalls everything, if the dashboard is not there any more, and asks before it deletes any folder. Docker stays installed: on a Mac remove Docker Desktop from Applications if nothing else uses it.</p>
+<p>It asks once whether to delete your films, series and music too; No keeps them. Folders you added are never deleted. On a Mac, Mediagg Server's menu has <code>Uninstall Mediagg Server…</code>, which runs the same. Docker stays installed: on a Mac remove Docker Desktop from Applications if nothing else uses it.</p>
 <div class="pnav"><a class="pn prev" href="/documentation/arr-stack/everyday"><b>Previous</b>Using it day to day</a><a class="pn next" href="/documentation/playback"><b>Next</b>Playback</a></div>
 </article>
 </main>
