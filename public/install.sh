@@ -68,7 +68,7 @@ if [ -z "$EDITION" ]; then
     full_there=false
     lite_there=false
     if [ -f "$STACK_HOME/manager/state.json" ]; then full_there=true; fi
-    if [ -f "$LITE_HOME/manager/state.json" ]; then lite_there=true; fi
+    if [ -f "$LITE_HOME/manager/state.json" ] || [ -d "$LITE_HOME/manager" ]; then lite_there=true; fi
     EDITION=full
     if [ "$lite_there" = true ] && [ "$full_there" = false ]; then
         EDITION=lite
@@ -108,6 +108,44 @@ if [ "$OS" = linux ]; then
 else
     PATH="$PATH:/Applications/Docker.app/Contents/Resources/bin"
 fi
+
+# Is Lite set up already, and is there a state file? On Linux Lite runs as root, so its state file may be
+# unreadable here: then the container is asked (it is root inside), a stopped one through a throw-away
+# `docker run` of the image if that is on this computer. A stopped container whose answer cannot be had
+# counts as set up: a wrong "running" line harms less than a wrong "set it up" link and token.
+lite_probe() {
+    lite_claimed=false
+    lite_has_state=false
+    lite_decided="the state file"
+    check='f=/data/manager/state.json; [ -f "$f" ] || exit 2; grep -q "\"dashboardPasswordHash\": \"[^\"]" "$f"'
+    if [ -r "$state" ]; then
+        lite_has_state=true
+        if grep -q '"dashboardPasswordHash": "[^"]' "$state" 2>/dev/null; then lite_claimed=true; fi
+        return 0
+    fi
+    running="$($DOCKER inspect -f '{{.State.Running}}' "$LITE_NAME" 2>/dev/null || true)"
+    code=""
+    case "$running" in
+        true)
+            lite_decided="the running container"
+            $DOCKER exec "$LITE_NAME" sh -c "$check" >/dev/null 2>&1 && code=0 || code=$?
+            ;;
+        false)
+            lite_decided="the stopped container"
+            code=0
+            if $DOCKER image inspect "$IMAGE" >/dev/null 2>&1; then
+                lite_decided="the stopped container's folder, read through its image"
+                $DOCKER run --rm --entrypoint sh -v "$LITE_HOME:/data:ro" "$IMAGE" -c "$check" >/dev/null 2>&1 && code=0 || code=$?
+            fi
+            ;;
+    esac
+    case "$code" in
+        0) lite_has_state=true; lite_claimed=true ;;
+        1) lite_has_state=true ;;
+        2 | "") ;;
+        *) if [ "$running" = false ]; then lite_has_state=true; lite_claimed=true; fi ;;
+    esac
+}
 
 # ---------------------------------------------------------------- removing it
 # Everything the stack put on this computer: its containers and network, what it added to start
@@ -268,18 +306,35 @@ ask_existing() {
         printf '%s is not a folder.\n' "$folder" >/dev/tty
     done
 }
+# Mediagg only writes into a folder that is new or empty, or holds nothing but what Mediagg made there
+# itself — or is the one this install already uses ($2). One of yours, with files in it, is refused.
+check_media_folder() {
+    [ "$1" != "$2" ] && [ -d "$1" ] || return 0
+    foreign="$(ls -A "$1" 2>/dev/null | grep -v -x -e movies -e tv -e music -e audiobooks -e podcasts -e downloads -e torrents -e media -e .DS_Store || true)"
+    [ -z "$foreign" ] || fail "$1 already has files in it, and Mediagg never writes into a folder that was already there. Choose a new folder, for example $1/mediagg."
+}
+# The folder this one replaces, when it has anything in it: kept, and read, as a folder you already have.
+has_files() { [ -d "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null || true)" ]; }
+previous_media=""
 if [ "$EDITION" = full ]; then
     state="$STACK_HOME/manager/state.json"
     media="${MEDIAGG_MEDIA:-}"
-    if [ -z "$media" ] && [ -f "$state" ]; then
-        media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$state" | head -1)"
+    old_media=""
+    if [ -f "$state" ]; then
+        old_media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$state" | head -1)"
     fi
+    if [ -z "$media" ]; then media="$old_media"; fi
     if [ -z "$media" ]; then media="$("pick_folder_$OS")"; fi
     media="$(absolute "$media")"
     if [ -z "$media" ]; then
         media="$STACK_HOME/media"
         say "Using $media for your films and series."
     fi
+    # Once set up, the folder is the one the server was set up with: moving everything is not offered yet.
+    if [ -n "$old_media" ] && [ "$media" != "$old_media" ]; then
+        fail "Mediagg Server is set up with $old_media, and changing that folder is not offered yet. Run this again without MEDIAGG_MEDIA."
+    fi
+    check_media_folder "$media" "$old_media"
     if [ "$dry_run" = false ]; then
         mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to — for a drive, its folder under /media or /mnt."
         [ -w "$media" ] || fail "Cannot write to $media. Choose a folder you can write to."
@@ -289,12 +344,34 @@ if [ "$EDITION" = full ]; then
     esac
 else
     state="$LITE_HOME/manager/state.json"
-    media="$LITE_HOME/media"
+    lite_probe
+    if [ "$dry_run" = true ]; then
+        if [ "$lite_claimed" = true ]; then
+            say "Mediagg Server Lite is set up already (from $lite_decided): no setup token."
+        else
+            say "Mediagg Server Lite is not set up yet (from $lite_decided): a setup token."
+        fi
+    fi
+    # The folder new files go in: kept from the container that runs now, else asked once, else Lite's own.
+    old_media=""
+    if [ "$lite_has_state" = true ] || [ -n "$($DOCKER inspect -f '{{.Id}}' "$LITE_NAME" 2>/dev/null || true)" ]; then
+        old_media="$($DOCKER inspect -f '{{range .Mounts}}{{if eq .Destination "/data/media"}}{{.Source}}{{end}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
+        if [ -z "$old_media" ]; then old_media="$LITE_HOME/media"; fi
+    fi
+    media="$(absolute "${MEDIAGG_MEDIA:-}")"
+    if [ -z "$media" ] && [ -n "$old_media" ]; then media="$old_media"; fi
+    if [ -z "$media" ] && [ "$lite_has_state" = false ] &&
+        { printf '\033[1m%s\033[0m\n' "Where new films, series and music go, and downloads (a new or empty folder):"; } 2>/dev/null >/dev/tty; then
+        media="$(absolute "$(read_path "A folder (Tab completes), or Enter for $LITE_HOME/media: ")")"
+    fi
+    if [ -z "$media" ]; then media="$LITE_HOME/media"; fi
+    check_media_folder "$media" "$old_media"
+    if [ -n "$old_media" ] && [ "$media" != "$old_media" ] && has_files "$old_media"; then previous_media="$old_media"; fi
     lite_films="$(absolute "${MEDIAGG_FILMS:-}")"
     lite_series="$(absolute "${MEDIAGG_SERIES:-}")"
     lite_music="$(absolute "${MEDIAGG_MUSIC:-}")"
     lite_asked=false
-    if [ ! -f "$state" ] && [ -z "$lite_films$lite_series$lite_music" ] &&
+    if [ "$lite_has_state" = false ] && [ -z "$lite_films$lite_series$lite_music" ] &&
         { printf '\033[1m%s\033[0m\n' "Folders you already have, which Mediagg Server Lite only reads:"; } 2>/dev/null >/dev/tty; then
         lite_asked=true
         lite_films="$(ask_existing Films)"
@@ -618,7 +695,7 @@ started() {
     if [ -n "$also" ]; then printf '    (or %s)\n' "$(printf '%s' "$url" | sed "s#//$host:#//$also:#")"; fi
     printf '\n'
     say "Your films and series go in: $media"
-    say "$kept"
+    if [ -n "$kept" ]; then say "$kept"; fi
     if [ "$DOCKER" = "sudo docker" ]; then
         say "To use docker without sudo yourself, sign out and back in once. The stack does not need it."
     fi
@@ -646,6 +723,16 @@ install_lite() {
     if [ -z "$lite_series" ]; then lite_series="$(printf '%s\n' "$mounts" | sed -n 's#^/data/library/series=##p')"; fi
     if [ -z "$lite_music" ]; then lite_music="$(printf '%s\n' "$mounts" | sed -n 's#^/data/library/music=##p')"; fi
 
+    # Folders a change of the media folder left behind, kept read-only: /data/library/previous, previous-2…
+    lite_previous="$(printf '%s\n' "$mounts" | sed -n 's#^\(/data/library/previous[^=]*\)=\(.*\)#\1=\2#p')"
+    new_previous=""
+    if [ -n "$previous_media" ]; then
+        n=$(($(printf '%s' "$lite_previous" | grep -c . || true) + 1))
+        new_previous="/data/library/previous"
+        if [ "$n" -gt 1 ]; then new_previous="$new_previous-$n"; fi
+        lite_previous="$(printf '%s\n%s=%s' "$lite_previous" "$new_previous" "$previous_media" | grep .)"
+    fi
+
     port="$(manager_port "$LITE_NAME")" || exit 1
     # The peers' port for downloads, TCP and UDP.
     peer=6881
@@ -654,7 +741,7 @@ install_lite() {
     done
 
     token=""
-    if ! grep -q '"dashboardPasswordHash": "[^"]' "$state" 2>/dev/null; then
+    if [ "$lite_claimed" = false ]; then
         token="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20)"
         if [ "$dry_run" = true ]; then token="<one-time token>"; fi
     fi
@@ -663,24 +750,42 @@ install_lite() {
         -p "$port:7979" -p "$peer:6881" -p "$peer:6881/udp" \
         -v "$LITE_HOME:/data" \
         -v "$LITE_NAME-qbittorrent:/data/manager/qbittorrent"
+    if [ "$media" != "$LITE_HOME/media" ]; then set -- "$@" -v "$media:/data/media"; fi
+    for pair in $(printf '%s' "$lite_previous" | tr ' ' '\001'); do
+        pair="$(printf '%s' "$pair" | tr '\001' ' ')"
+        set -- "$@" -v "${pair#*=}:${pair%%=*}:ro"
+    done
     if [ -n "$lite_films" ]; then set -- "$@" -v "$lite_films:/data/library/films:ro"; fi
     if [ -n "$lite_series" ]; then set -- "$@" -v "$lite_series:/data/library/series:ro"; fi
     if [ -n "$lite_music" ]; then set -- "$@" -v "$lite_music:/data/library/music:ro"; fi
+    # Where the mounts are on this computer, so the page names a folder by its real path.
+    host_paths="/data=$LITE_HOME"
+    if [ "$media" != "$LITE_HOME/media" ]; then host_paths="$host_paths;/data/media=$media"; fi
+    for pair in $(printf '%s' "$lite_previous" | tr ' ' '\001'); do
+        pair="$(printf '%s' "$pair" | tr '\001' ' ')"
+        host_paths="$host_paths;$pair"
+    done
+    if [ -n "$lite_films" ]; then host_paths="$host_paths;/data/library/films=$lite_films"; fi
+    if [ -n "$lite_series" ]; then host_paths="$host_paths;/data/library/series=$lite_series"; fi
+    if [ -n "$lite_music" ]; then host_paths="$host_paths;/data/library/music=$lite_music"; fi
     set -- "$@" \
         -e HOST_OS="$OS" \
         -e HOST_USER="$(id -un)" \
+        -e HOST_PATHS="$host_paths" \
         -e TZ="${zone:-Etc/UTC}" \
         -e SETUP_TOKEN="$token" \
         -e HOST_ADDRESSES="$addresses" \
         -e HOST_NAME="$lite_name" \
         -e HOST_LOCAL_NAME="${local_name:-}" \
         -e MANAGER_PORT="$port" \
+        ${new_previous:+-e PREVIOUS_MEDIA="$new_previous"} \
         "$IMAGE"
     if [ "$dry_run" = true ]; then
         show "docker run" "$@"
         return 0
     fi
 
+    mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to."
     mkdir -p "$LITE_HOME" 2>/dev/null || fail "Cannot create $LITE_HOME. Set MEDIAGG_LITE_HOME to a folder you can write to."
     if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
         say "Downloading Mediagg Server Lite…"
@@ -694,7 +799,7 @@ install_lite() {
     title="Mediagg Server Lite"
     container="$LITE_NAME"
     not_started="Mediagg Server Lite did not start."
-    kept="Your password is kept in: $state (only your account can read it)"
+    kept=""
     started
     if [ "$lite_asked" = false ] && [ -z "$lite_films$lite_series$lite_music" ]; then
         say "To add folders you already have, run this again with MEDIAGG_FILMS, MEDIAGG_SERIES or MEDIAGG_MUSIC set to them."
