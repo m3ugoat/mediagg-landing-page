@@ -2,8 +2,9 @@
 # Mediagg Server — installs Docker if it is missing, then starts the manager, which does the rest
 # in your browser.
 #
-#   curl -fsSL https://mediagg.app/install.sh | sh
+#   curl -fsSL https://mediagg.app/install.sh | sh                       Mediagg Server Lite (recommended), or asks which
 #   curl -fsSL https://mediagg.app/install.sh | sh -s -- --lite          Mediagg Server Lite, unasked
+#   curl -fsSL https://mediagg.app/install.sh | sh -s -- --full          Mediagg Server (the full edition), unasked
 #   curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall    removes everything it put here, both editions
 #   sh install.sh --dry-run                                               prints the `docker run`, changes nothing
 #   … | sh -s -- --status                  each server here: running or not, its address, version, whether it is announced on the network, what it runs on
@@ -14,9 +15,10 @@
 # runs it on Docker Desktop instead (installed if missing). A server already set up stays on what it runs
 # on. --engine-cpus N and --engine-memory GiB size the engine's VM. On Linux it runs on Docker Engine.
 #
-# Its first question is which: Mediagg Server, or Mediagg Server Lite — one container, the bible's
-# docs/11-lite-server.md. MEDIAGG_EDITION (full or lite) or --lite answers it ahead; once one is set
-# up here, a run again is for that one and asks nothing.
+# Its first question is which: Mediagg Server Lite (recommended, the default, one container, the bible's
+# docs/11-lite-server.md), or Mediagg Server. Enter, or no terminal to ask in, means Lite. MEDIAGG_EDITION
+# (lite or full), --lite or --full answers it ahead; once one is set up here, a run again is for that one
+# and asks nothing.
 #
 # Running it again is safe: it restarts the manager on the newest version and keeps everything.
 # macOS and Linux; Windows follows. What differs between them is in the functions below, named by
@@ -32,20 +34,122 @@ LITE_IMAGE="${MEDIAGG_IMAGE:-ghcr.io/m3ugoat/mediagg-arr-stack-lite:latest}"
 LITE_HOME="${MEDIAGG_LITE_HOME:-$HOME/MediaggLite}"
 LITE_NAME="${MEDIAGG_LITE_NAME:-mediagg-lite}"
 
-say() { printf '\033[1m%s\033[0m\n' "$*"; }
-# One line for a step that takes a while — "Setting up Mediagg's engine… done" — and only that: no sizes,
-# versions or checksums unless something fails, and then what failed and the one thing to do.
+# On a terminal, a step that takes a while is drawn as it runs — a breathing star, its text and the time so far,
+# "✻ Setting up Mediagg's engine… 0:42" — and replaced by "✔ Mediagg's engine is ready · 0:58" when it ends.
+# Anywhere else (a log, CI, test-install.sh) the output is the plain one, byte for byte: "… done".
+# Colour unless NO_COLOR; ASCII glyphs where the locale is not UTF-8.
+fancy=false
+if [ -t 1 ] && [ "${TERM:-}" != dumb ]; then fancy=true; fi
+utf8=false
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in *[Uu][Tt][Ff]-8* | *[Uu][Tt][Ff]8*) utf8=true ;; esac
+c_accent="" c_dim="" c_green="" c_red="" c_bold="" c_off=""
+if [ "$fancy" = true ] && [ -z "${NO_COLOR:-}" ]; then
+    c_accent="$(printf '\033[36m')" c_dim="$(printf '\033[2m')" c_green="$(printf '\033[32m')"
+    c_red="$(printf '\033[31m')" c_bold="$(printf '\033[1m')" c_off="$(printf '\033[0m')"
+fi
+if [ "$utf8" = true ]; then
+    g_frames="· ✢ ✳ ✶ ✻ ✽ ✻ ✶ ✳ ✢" g_ok="✔" g_fail="✘" g_ask="?"
+else
+    g_frames='- \ | /' g_ok="[ok]" g_fail="[x]" g_ask="?"
+fi
 step_open=false
-step() { printf '%s ' "$1"; step_open=true; }
-step_done() { printf 'done\n'; step_open=false; }
+step_text=""
+step_ready=""
+step_started=0
+ticker=""
+# m:ss since the step started.
+step_elapsed() {
+    e=$(($(date +%s) - step_started))
+    printf '%d:%02d' $((e / 60)) $((e % 60))
+}
+ticker_start() {
+    [ "$fancy" = true ] || return 0
+    printf '\033[?25l'
+    (
+        trap 'exit 0' TERM INT
+        set -f
+        while :; do
+            for frame in $g_frames; do
+                printf '\r\033[K%s%s%s %s %s%s%s' "$c_accent" "$frame" "$c_off" "$step_text" "$c_dim" "$(step_elapsed)" "$c_off"
+                sleep 0.12 2>/dev/null || sleep 1
+            done
+        done
+    ) &
+    ticker=$!
+}
+ticker_stop() {
+    if [ -n "$ticker" ]; then
+        kill "$ticker" 2>/dev/null || true
+        wait "$ticker" 2>/dev/null || true
+        ticker=""
+        printf '\r\033[K\033[?25h'
+    fi
+}
+# step TEXT [READY]: READY is what the line says once it is done ("Mediagg's engine is ready").
+step() {
+    step_text="$1"
+    step_ready="${2:-$1}"
+    step_open=true
+    step_started="$(date +%s)"
+    if [ "$fancy" = true ]; then
+        # A password sudo would ask for mid-step is asked first, before anything is drawn over it.
+        if [ -n "${SUDO:-}" ] && ! sudo -n true 2>/dev/null; then sudo -v 2>/dev/null </dev/tty || true; fi
+        ticker_start
+    else
+        printf '%s ' "$1"
+    fi
+}
+step_done() {
+    if [ "$fancy" = true ]; then
+        ticker_stop
+        printf '%s%s%s %s %s· %s%s\n' "$c_green" "$g_ok" "$c_off" "$step_ready" "$c_dim" "$(step_elapsed)" "$c_off"
+    else
+        printf 'done\n'
+    fi
+    step_open=false
+}
+# Something to say while a step is drawn: the step's line is cleared, the words said, and the step drawn again.
+step_pause() { if [ -n "$ticker" ]; then ticker_stop; return 0; fi; return 1; }
+say() {
+    if step_pause; then
+        say_line "$*"
+        ticker_start
+    else
+        say_line "$*"
+    fi
+}
+# Bold on a terminal, plain words anywhere else (a pipe, a file, a log).
+say_line() {
+    if [ "$fancy" = true ]; then printf '\033[1m%s\033[0m\n' "$1"; else printf '%s\n' "$1"; fi
+}
 fail() {
-    if [ "$step_open" = true ]; then printf '\n'; fi
+    if [ "$fancy" = true ] && [ "$step_open" = true ]; then
+        ticker_stop
+        printf '%s%s%s %s\n' "$c_red" "$g_fail" "$c_off" "$step_text"
+    elif [ "$step_open" = true ]; then
+        printf '\n'
+    fi
+    step_open=false
     printf '\033[31m%s\033[0m\n' "$*" >&2
     exit 1
 }
+# Never a spinner left running, nor the cursor hidden: on any way out.
+trap 'ticker_stop' EXIT
+trap 'ticker_stop; exit 130' INT
+trap 'ticker_stop; exit 143' TERM
+# A question, to the terminal: "? " before it on a terminal that draws.
+question() {
+    if [ "$fancy" = true ]; then
+        printf '%s%s%s %s%s%s\n' "$c_bold$c_accent" "$g_ask" "$c_off" "$c_bold" "$1" "$c_off"
+    else
+        printf '\033[1m%s\033[0m\n' "$1"
+    fi
+}
 # A path, with the home folder as ~.
 tilde() { case "$1" in "$HOME") printf '~' ;; "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
-ask() { printf '%s [y/N] ' "$1"; read -r answer 2>/dev/null </dev/tty || answer=""; [ "$answer" = "y" ] || [ "$answer" = "Y" ]; }
+ask() {
+    if [ "$fancy" = true ]; then printf '%s%s%s %s [y/N] ' "$c_bold$c_accent" "$g_ask" "$c_off" "$1"; else printf '%s [y/N] ' "$1"; fi
+    read -r answer 2>/dev/null </dev/tty || answer=""; [ "$answer" = "y" ] || [ "$answer" = "Y" ]; }
 # A `docker run` as it would be made, quoted to paste: --dry-run's output.
 show() {
     printf '%s' "$1"
@@ -76,6 +180,7 @@ while [ "$#" -gt 0 ]; do
     case "$option" in
         --uninstall) uninstall=true ;;
         --lite) EDITION=lite ;;
+        --full) EDITION=full ;;
         --dry-run) dry_run=true ;;
         --yes) yes=true ;;
         --delete-media) delete_media_flag=true ;;
@@ -91,7 +196,7 @@ while [ "$#" -gt 0 ]; do
             if [ "$option" = --engine-cpus ]; then engine_cpus="$1"; else engine_memory="$1"; fi
             shift
             ;;
-        *) fail "Unknown option: $option. There are --lite, --dry-run, --status, --start, --stop, --uninstall (with --yes and --delete-media), and on a Mac --engine, --docker, --engine-cpus and --engine-memory." ;;
+        *) fail "Unknown option: $option. There are --lite, --full, --dry-run, --status, --start, --stop, --uninstall (with --yes and --delete-media), and on a Mac --engine, --docker, --engine-cpus and --engine-memory." ;;
     esac
 done
 case "$engine_wanted" in
@@ -470,9 +575,11 @@ holds_kept() {
 $keep_list
 EOF
 }
-# Never the root, the home folder, or a folder that holds the home folder.
+# Never the root, the home folder, a folder that holds the home folder, or a Mediagg Mount Location.
+mount_list=""
 safe_target() {
     case "$1" in "" | / | "$HOME") return 1 ;; esac
+    if [ -n "$mount_list" ] && printf '%s\n' "$mount_list" | grep -qxF "$1"; then return 1; fi
     case "$HOME/" in "$1"/*) return 1 ;; esac
     return 0
 }
@@ -669,6 +776,7 @@ uninstall_everything() {
 
     media_list="$(recorded media)"
     keep_list="$(recorded existing)"
+    mount_list="$(recorded mount-lite; recorded mount-full)"
     own_containers=""
     engine_containers=""
     own_images=""
@@ -695,7 +803,11 @@ $($dk inspect -f '{{.Config.Image}}' "$name" 2>/dev/null || true)"
         media_list="$media_list
 $(printf '%s\n%s\n' "$mounts" "$host_paths" | sed -n 's#^/data/media=##p')"
         keep_list="$keep_list
-$(printf '%s\n%s\n' "$mounts" "$host_paths" | sed -n 's#^/data/library/[^=]*=##p')"
+$(printf '%s\n%s\n' "$mounts" "$host_paths" | sed -n '/^\/data\/library\/place=/d; s#^/data/library/[^=]*=##p')"
+        # The Mediagg Mount Location: never deleted; Mediagg's folder inside it is media, like any other.
+        mount_list="$mount_list
+$(printf '%s\n%s\n' "$mounts" "$host_paths" | sed -n 's#^/data/library/place=##p')
+$($dk inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" 2>/dev/null | sed -n 's/^MOUNT_LOCATION=//p' || true)"
         # Downloads under way, from qBittorrent itself, when it can be asked.
         if printf '%s\n' "$names" | grep -qxF "$LITE_NAME"; then
             state_text="$($dk exec "$LITE_NAME" cat /data/manager/state.json 2>/dev/null || true)"
@@ -726,6 +838,7 @@ $(existing_in "$home/manager/state.json")"
 $homes_here
 EOF
     keep_list="$(lines "$(printf '%s\n' "$keep_list" | grep . | while IFS= read -r k; do printf '%s\n' "$k"; canonical "$k"; done)")"
+    mount_list="$(lines "$(printf '%s\n' "$mount_list" | grep . | while IFS= read -r k; do printf '%s\n' "$k"; canonical "$k"; done)")"
     # A media folder is one Mediagg made: never your home folder, never one of yours, never inside one.
     media_list="$(printf '%s\n' "$media_list" | grep . | while IFS= read -r m; do
         c="$(canonical "$m")"
@@ -778,6 +891,9 @@ EOF
     if [ "$engine_there" = true ]; then printf "  Stops and deletes Mediagg's engine: its VM, every image in it, and %s\n" "$engine_home"; fi
     if [ "$OS" = macos ] && [ -d "$app_data" ]; then printf "  Deletes: %s\n" "$app_data"; fi
     if [ "$remove_docker" = true ]; then printf '  Removes: Docker, which Mediagg installed, with its images and containers (/var/lib/docker)\n'; fi
+    if [ -n "$mount_list" ]; then printf '%s\n' "$mount_list" | while IFS= read -r k; do
+        if [ -d "$k" ] && [ "$(canonical "$k")" = "$k" ]; then printf '  Keeps: %s — Mediagg Mount Location\n' "$k"; fi
+    done; fi
     if [ -n "$keep_list" ]; then printf '%s\n' "$keep_list" | while IFS= read -r k; do
         if printf '%s\n' "$media_list" | grep -qxF "$k"; then
             printf '  Keeps: %s — your films, series and music\n' "$k"
@@ -813,6 +929,12 @@ $f (removing it needs sudo)"; done
         if [ "$d" = own ]; then names="$own_containers"; else names="$engine_containers"; fi
         [ -n "$names" ] || continue
         say "Removing the containers…"
+        # Media kept: the manager stopped first, not killed, so it writes Mediagg/.mediagg/restore.json as it stops.
+        if [ "$delete_media" = false ]; then
+            for name in "$NAME" "$LITE_NAME"; do
+                if printf '%s\n' "$names" | grep -qxF "$name"; then $dk stop -t 30 "$name" >/dev/null 2>&1 || true; fi
+            done
+        fi
         # shellcheck disable=SC2086
         $dk rm -f -v $names >/dev/null 2>&1 || true
         $dk volume rm "$LITE_NAME-qbittorrent" >/dev/null 2>&1 || true
@@ -878,6 +1000,9 @@ Docker (removing it needs sudo)"
                 if [ -e "$k" ] && ! printf '%s\n' "$media_list" | grep -qxF "$k"; then printf 'existing=%s\n' "$k"; fi
             done
             printf '%s\n' "$media_list" | while IFS= read -r m; do if [ -n "$m" ] && [ -e "$m" ]; then printf 'media=%s\n' "$m"; fi; done
+            # The mount location before, offered again on a reinstall.
+            recorded mount-lite | tail -1 | sed 's/^./mount-lite=&/'
+            recorded mount-full | tail -1 | sed 's/^./mount-full=&/'
         )"
         if printf '%s\n' "$kept_record" | grep -q '^media='; then
             mkdir -p "$(dirname "$manifest")" 2>/dev/null && printf '%s\n' "$kept_record" >"$manifest" 2>/dev/null || true
@@ -965,7 +1090,7 @@ install_docker_macos() {
 }
 start_docker_macos() {
     if docker info >/dev/null 2>&1; then return 0; fi
-    step "Starting Docker Desktop…"
+    step "Starting Docker Desktop…" "Docker Desktop is running"
     open -a Docker
     i=0
     until docker info >/dev/null 2>&1; do
@@ -981,7 +1106,7 @@ start_docker_macos() {
 install_docker_linux() {
     if command -v docker >/dev/null 2>&1; then return 0; fi
     if [ -n "$SUDO" ]; then say "Docker is not on this computer. Installing it needs your password for sudo."; sudo -v 2>/dev/null </dev/tty || true; fi
-    step "Installing Docker…"
+    step "Installing Docker…" "Installed Docker"
     # Its own output is pages of versions and advice; kept, and shown only if it fails.
     log="$(mktemp)"
     if ! curl -fsSL https://get.docker.com | $SUDO sh >"$log" 2>&1; then
@@ -1223,9 +1348,9 @@ engine_setup() {
     # The first time, or a newer engine, is said before it is downloaded.
     if [ "$dry_run" = false ]; then
         if [ "$vm_made" = false ]; then
-            step "Setting up Mediagg's engine (about a minute, only this once)…"
+            step "Setting up Mediagg's engine (about a minute, only this once)…" "Mediagg's engine is ready"
         elif [ "$fetching" = true ]; then
-            step "Updating Mediagg's engine…"
+            step "Updating Mediagg's engine…" "Updated Mediagg's engine"
         fi
     fi
     if [ "$ENGINE_BY_APP" = false ]; then engine_fetch; fi
@@ -1265,9 +1390,9 @@ engine_setup() {
     fi
     if [ "$step_open" = false ]; then
         if [ "$resize" = true ]; then
-            step "Resizing Mediagg's engine…"
+            step "Resizing Mediagg's engine…" "Resized Mediagg's engine"
         elif [ "$state" != Running ]; then
-            step "Starting Mediagg's engine…"
+            step "Starting Mediagg's engine…" "Mediagg's engine is running"
         fi
     fi
     mkdir -p "$ENGINE_HOME"
@@ -1590,7 +1715,8 @@ if [ -n "$mode" ]; then start_stop; fi
 
 # ---------------------------------------------------------------- which Mediagg Server
 # The first question — unless one of them is set up here already and the other is not: then this run
-# is for that one. Without a terminal to ask in, the full stack, as before Lite; so too for Mediagg Server
+# is for that one (an existing full install stays the full edition). Lite is the recommended, first and
+# default choice: Enter picks it, and so does a run without a terminal to ask in. Mediagg Server
 # for macOS (MEDIAGG_ENGINE_LIMACTL), which is the full stack's.
 if [ -z "$EDITION" ] && [ "$RUN_BY_APP" = true ]; then EDITION=full; fi
 if [ -z "$EDITION" ]; then
@@ -1598,17 +1724,17 @@ if [ -z "$EDITION" ]; then
     lite_there=false
     if [ -f "$STACK_HOME/manager/state.json" ]; then full_there=true; fi
     if [ -f "$LITE_HOME/manager/state.json" ] || [ -d "$LITE_HOME/manager" ]; then lite_there=true; fi
-    EDITION=full
-    if [ "$lite_there" = true ] && [ "$full_there" = false ]; then
-        EDITION=lite
+    EDITION=lite
+    if [ "$full_there" = true ] && [ "$lite_there" = false ]; then
+        EDITION=full
     elif [ "$full_there" = "$lite_there" ] &&
-        printf '\033[1m%s\033[0m\n  1  %s\n  2  %s\n' "Which Mediagg Server?" "Mediagg Server" "Mediagg Server Lite" 2>/dev/null >/dev/tty; then
+        { question "Which Mediagg Server?" && printf '  1  %s\n  2  %s\n' "Mediagg Server Lite (recommended)" "Mediagg Server"; } 2>/dev/null >/dev/tty; then
         while :; do
             printf '> ' 2>/dev/null >/dev/tty
             read -r answer 2>/dev/null </dev/tty || answer=""
             case "$answer" in
-                "" | 1) break ;;
-                2) EDITION=lite && break ;;
+                "" | 1) EDITION=lite && break ;;
+                2) EDITION=full && break ;;
             esac
         done
         printf '\n' 2>/dev/null >/dev/tty
@@ -1686,31 +1812,42 @@ elif [ "$dry_run" = false ]; then
     if [ "$OS" = macos ]; then record_only engine docker; fi
 fi
 
-# ---------------------------------------------------------------- where the media goes
-# Asked first, so the manager is only ever given this folder and its own — never the whole home
-# folder, which made macOS ask about Dropbox, Desktop and drives the user never pointed it at. Kept
-# from the last run once the stack is set up.
-QUESTION="Which drive or folder may Mediagg Server use? Your media goes in it, or already is. It will only ever see this folder."
-pick_folder_macos() {
-    if [ -n "${SSH_CONNECTION:-}" ] || ! command -v osascript >/dev/null 2>&1; then ask_folder; return 0; fi
-    say "Choose the drive or folder Mediagg Server may use — your media goes in it, or already is. It will only ever see that one." 2>/dev/null >/dev/tty || return 0
-    osascript -e "POSIX path of (choose folder with prompt \"$QUESTION\" default location (path to movies folder))" 2>/dev/null || true
-}
-pick_folder_linux() {
-    if [ "$headless" = false ] && command -v zenity >/dev/null 2>&1; then
-        say "Choose the drive or folder Mediagg Server may use — your media goes in it, or already is. It will only ever see that one." 2>/dev/null >/dev/tty || return 0
-        zenity --file-selection --directory --title="$QUESTION" --filename="$HOME/Videos/" 2>/dev/null || true
-        return 0
+# ---------------------------------------------------------------- the Mediagg Mount Location
+# One folder question, for both editions: the drive or folder Mediagg can access, mounted read-only into its
+# container(s) — never the whole home folder, which made macOS ask about Dropbox, Desktop and drives the user
+# never pointed it at. Its one writable part is Mediagg's own folder inside it, `Mediagg/` (Films, Series, Music,
+# Downloading), marked by .mediagg/folder.json; a `Mediagg/` without that mark is someone else's, and `Mediagg 2`
+# is made beside it. MEDIAGG_MOUNT gives the location ahead (MEDIAGG_LITE_READS, its earlier name, too). On a run
+# again the one before is offered, and taken without asking only where there is no terminal to ask in.
+# Finder's or the desktop's folder picker where there is one, else typed, Enter taking [default].
+MOUNT_QUESTION="Choose Mediagg Mount Location. Mediagg can only access this location."
+pick_mount() { # default
+    if [ "$OS" = macos ] && [ -z "${SSH_CONNECTION:-}" ] && command -v osascript >/dev/null 2>&1; then
+        question "$MOUNT_QUESTION" 2>/dev/null >/dev/tty || { say "$MOUNT_QUESTION" >&2; return 0; }
+        osascript -e "POSIX path of (choose folder with prompt \"$MOUNT_QUESTION\" default location (POSIX file \"$1\"))" 2>/dev/null || true
+    elif [ "$OS" = linux ] && [ "$headless" = false ] && command -v zenity >/dev/null 2>&1; then
+        question "$MOUNT_QUESTION" 2>/dev/null >/dev/tty || { say "$MOUNT_QUESTION" >&2; return 0; }
+        zenity --file-selection --directory --title="$MOUNT_QUESTION" --filename="$1/" 2>/dev/null || true
+    else
+        { question "$MOUNT_QUESTION"; } 2>/dev/null >/dev/tty || { say "$MOUNT_QUESTION" >&2; return 0; }
+        read_path "[$(tilde "$1")] "
     fi
-    ask_folder
 }
+# A question whose answer is Yes unless n: asked only where a terminal can answer it.
+ask_yes() {
+    if [ "$fancy" = true ]; then
+        printf '%s%s%s %s [Y/n] ' "$c_bold$c_accent" "$g_ask" "$c_off" "$1" 2>/dev/null >/dev/tty || return 0
+    else
+        printf '%s [Y/n] ' "$1" 2>/dev/null >/dev/tty || return 0
+    fi
+    read -r answer 2>/dev/null </dev/tty || answer=""
+    case "$answer" in n | N | no | No | NO) return 1 ;; esac
+    return 0
+}
+can_ask() { { : >/dev/tty; } 2>/dev/null; }
 # Asked in the terminal. Under `curl | sh` the script is stdin, so the answer comes from the terminal
 # itself. bash's own line editor where there is bash: Tab completes a path, as at a prompt; the
 # answer goes through a file, since its editing is drawn on the terminal.
-ask_folder() {
-    { printf '\033[1m%s\033[0m\n' "$QUESTION"; } 2>/dev/null >/dev/tty || return 0
-    read_path "[$(tilde "$STACK_HOME/media")] "
-}
 read_path() {
     if command -v bash >/dev/null 2>&1; then
         answer_file="$(mktemp)"
@@ -1731,67 +1868,110 @@ absolute() {
         "" | /*) path="$1" ;;
         *) path="$PWD/$1" ;;
     esac
-    printf '%s' "${path%/}"
-}
-# Lite: the drive or folder it may use, as the full stack is asked — mounted read-only at
-# /data/library/place, so Settings › Media folders › Add a folder can offer any folder inside it, and
-# nothing outside. Asked once, at the first install: Finder's or the desktop's folder picker where there
-# is one, else typed, Enter taking [default]. MEDIAGG_LITE_READS gives it ahead, or a bigger one later.
-pick_place() { # default
-    question="Choose the drive or folder Mediagg Server Lite may use — your media goes in it, or already is. It will only ever see that one."
-    if [ "$OS" = macos ] && [ -z "${SSH_CONNECTION:-}" ] && command -v osascript >/dev/null 2>&1; then
-        say "$question" 2>/dev/null >/dev/tty || { say "$question" >&2; return 0; }
-        osascript -e "POSIX path of (choose folder with prompt \"Which drive or folder may Mediagg Server Lite use?\" default location (POSIX file \"$1\"))" 2>/dev/null || true
-    elif [ "$OS" = linux ] && [ "$headless" = false ] && command -v zenity >/dev/null 2>&1; then
-        say "$question" 2>/dev/null >/dev/tty || { say "$question" >&2; return 0; }
-        zenity --file-selection --directory --title="Which drive or folder may Mediagg Server Lite use?" --filename="$1/" 2>/dev/null || true
-    else
-        { printf '\033[1m%s\033[0m\n' "$question"; } 2>/dev/null >/dev/tty || { say "$question" >&2; return 0; }
-        read_path "[$(tilde "$1")] "
-    fi
+    if [ "$path" = / ]; then printf '/'; else printf '%s' "${path%/}"; fi
 }
 # Mediagg only writes into a folder that is new or empty, or holds nothing but what Mediagg made there
 # itself — or is the one this install already uses ($2). One of yours, with files in it, is refused.
 check_media_folder() {
     [ "$1" != "$2" ] && [ -d "$1" ] || return 0
+    ours "$1" && return 0
     foreign="$(ls -A "$1" 2>/dev/null | grep -v -x -e movies -e tv -e music -e audiobooks -e podcasts -e downloads -e torrents -e media -e .DS_Store || true)"
     [ -z "$foreign" ] || fail "$1 already has files in it, and Mediagg never writes into a folder that was already there. Choose a new folder, for example $1/mediagg."
 }
 # The folder this one replaces, when it has anything in it: kept, and read, as a folder you already have.
 has_files() { [ -d "$1" ] && [ -n "$(ls -A "$1" 2>/dev/null || true)" ]; }
+# Mediagg's own folder: its mark, and the one folder name for each kind (Folders.MOUNT_LAYOUT in the manager).
+MEDIAGG_MARK=".mediagg/folder.json"
+ours() { [ -f "$1/$MEDIAGG_MARK" ]; }
+# The first of Mediagg/, Mediagg 2, Mediagg 3… in [1] that is ours or not there yet; [2] is the base name.
+free_folder_in() {
+    n=1
+    while :; do
+        name="$2"
+        if [ "$n" -gt 1 ]; then name="$2 $n"; fi
+        candidate="${1%/}/$name"
+        if ours "$candidate" || [ ! -e "$candidate" ]; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+        n=$((n + 1))
+    done
+}
+# Mediagg's folder in the mount location [1]: Mediagg/ when it is ours or not there, else Mediagg 2, 3…
+# A Mediagg/ of ours that the other edition, still installed here, uses (OTHER_MEDIA) is not shared: this
+# server has a folder named after it (Mediagg Lite, Mediagg Server), the same layout and mark — and uses
+# it again when it is there already. A marked folder whose server is gone is a reinstall's, and is used.
+mediagg_folder_in() {
+    own_name="Mediagg Server"
+    if [ "$EDITION" = lite ]; then own_name="Mediagg Lite"; fi
+    if ours "${1%/}/$own_name"; then
+        printf '%s' "${1%/}/$own_name"
+        return 0
+    fi
+    first="$(free_folder_in "$1" Mediagg)"
+    if [ -n "$other_media" ] && [ -e "$first" ] && [ "$first" -ef "$other_media" ]; then
+        first="$(free_folder_in "$1" "$own_name")"
+    fi
+    printf '%s' "$first"
+}
+# Makes Mediagg's folder [1] with its layout and mark; on failure prints why (the system's own words).
+make_mediagg_folder() {
+    out="$(mkdir -p "$1/Films" "$1/Series" "$1/Music" "$1/Downloading" "$1/.mediagg" 2>&1)" || { printf '%s' "${out##*: }"; return 1; }
+    if ! ours "$1"; then
+        id="$(LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c 32)"
+        out="$(printf '{\n  "serverId": "%s",\n  "createdAt": "%s"\n}\n' "$id" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" 2>&1 >"$1/$MEDIAGG_MARK")" ||
+            { printf '%s' "${out##*: }"; return 1; }
+    fi
+}
+# What Mediagg's folder from before holds: films (videos in Films), series (folders in Series), songs.
+count_in() { # folder kind
+    case "$2" in
+        films) find "$1/Films" -type f \( -iname '*.mkv' -o -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.avi' -o -iname '*.mov' -o -iname '*.ts' -o -iname '*.webm' \) 2>/dev/null | wc -l | tr -d ' ' ;;
+        series) find "$1/Series" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | wc -l | tr -d ' ' ;;
+        songs) find "$1/Music" -type f \( -iname '*.mp3' -o -iname '*.flac' -o -iname '*.m4a' -o -iname '*.ogg' -o -iname '*.opus' -o -iname '*.wav' -o -iname '*.aac' \) 2>/dev/null | wc -l | tr -d ' ' ;;
+    esac
+}
+plural() { if [ "$1" = 1 ]; then printf '1 %s' "$2"; else printf '%s %s' "$1" "$3"; fi; }
+
+# The other edition's media folder, while its server is still on this computer — a state, or a container,
+# or the record of its folder: a marked folder it uses is its own, and this server makes one of its own.
+other_media=""
+if [ "$EDITION" = full ]; then
+    other_state="$LITE_HOME/manager/state.json"
+    other_container="$LITE_NAME"
+    other_key=media-lite
+else
+    other_state="$STACK_HOME/manager/state.json"
+    other_container="$NAME"
+    other_key=media-full
+fi
+if [ -f "$other_state" ] || [ -n "$($DOCKER inspect -f '{{.Id}}' "$other_container" 2>/dev/null || true)" ]; then
+    if [ "$EDITION" = full ]; then
+        other_media="$($DOCKER inspect -f '{{range .Mounts}}{{if eq .Destination "/data/media"}}{{.Source}}{{end}}{{end}}' "$other_container" 2>/dev/null || true)"
+    else
+        other_media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$other_state" 2>/dev/null | head -1 || true)"
+    fi
+    if [ -z "$other_media" ]; then other_media="$(recorded "$other_key" | tail -1)"; fi
+    if [ -z "$other_media" ] && [ "$EDITION" = full ]; then other_media="$LITE_HOME/media"; fi
+fi
 previous_media=""
+old_media=""
+mount_before=""
 if [ "$EDITION" = full ]; then
     state="$STACK_HOME/manager/state.json"
-    media="${MEDIAGG_MEDIA:-}"
-    old_media=""
-    if [ -f "$state" ]; then
-        old_media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$state" | head -1)"
+    fallback_media="$STACK_HOME/media"
+    if [ -f "$state" ]; then old_media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$state" | head -1)"; fi
+    set_up=false
+    if [ -f "$state" ]; then set_up=true; fi
+    # Before: as recorded, else the manager's own (MOUNT_LOCATION), else — set up before it was asked — its media folder.
+    mount_before="$(recorded mount-full | tail -1)"
+    if [ -z "$mount_before" ]; then
+        mount_before="$($DOCKER inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" 2>/dev/null | sed -n 's/^MOUNT_LOCATION=//p' | head -1 || true)"
     fi
-    if [ -z "$media" ]; then media="$old_media"; fi
-    asked_media=false
-    if [ -z "$media" ]; then
-        asked_media=true
-        media="$("pick_folder_$OS")"
-    fi
-    media="$(absolute "$media")"
-    if [ -z "$media" ]; then media="$STACK_HOME/media"; fi
-    if [ "$asked_media" = true ]; then
-        printf '  → %s\n\n' "$media"
-    fi
-    # Once set up, the folder is the one the server was set up with: moving everything is not offered yet.
-    if [ -n "$old_media" ] && [ "$media" != "$old_media" ]; then
-        fail "Mediagg Server is set up with $old_media, and changing that folder is not offered yet. Run this again without MEDIAGG_MEDIA."
-    fi
-    check_media_folder "$media" "$old_media"
-    if [ "$dry_run" = false ]; then
-        mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to — for a drive, its folder under /media or /mnt."
-        [ -w "$media" ] || fail "Cannot write to $media. Choose a folder you can write to."
-    fi
-    case "$media" in
-        /Volumes/*) say "macOS may ask once whether Mediagg can use that drive." ;;
-    esac
+    if [ -z "$mount_before" ]; then mount_before="$old_media"; fi
 else
     state="$LITE_HOME/manager/state.json"
+    fallback_media="$LITE_HOME/media"
     lite_probe
     if [ "$dry_run" = true ]; then
         if [ "$lite_claimed" = true ]; then
@@ -1800,46 +1980,95 @@ else
             say "Mediagg Server Lite is not set up yet (from $lite_decided): a setup token."
         fi
     fi
-    # The drive or folder it may use: given, kept from the container that runs now, or asked once. Lite set
-    # up before this was asked has none, and reads what it was given (MEDIAGG_FILMS…) until one is given.
-    # The default: on a Mac ~/Movies, where macOS keeps films — not the whole home folder, whose Desktop and
-    # Documents macOS would ask about; on Linux the home folder.
-    lite_reads="$(absolute "${MEDIAGG_LITE_READS:-}")"
-    if [ -z "$lite_reads" ]; then
-        lite_reads="$($DOCKER inspect -f '{{range .Mounts}}{{if eq .Destination "/data/library/place"}}{{.Source}}{{end}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
-    fi
-    if [ -z "$lite_reads" ] && [ "$lite_has_state" = false ]; then
-        reads_default="$HOME"
-        if [ "$OS" = macos ] && [ -d "$HOME/Movies" ]; then reads_default="$HOME/Movies"; fi
-        lite_reads="$(absolute "$(pick_place "$reads_default")")"
-        if [ -z "$lite_reads" ]; then lite_reads="$reads_default"; fi
-        printf '  → %s\n\n' "$lite_reads"
-    fi
-    if [ -n "$lite_reads" ] && [ ! -d "$lite_reads" ]; then fail "$lite_reads is not a folder. Choose a drive or folder that is there."; fi
-    case "$lite_reads" in
-        /Volumes/*) say "macOS may ask once whether Mediagg can use that drive." ;;
-    esac
-    # The folder new files go in: kept from the container that runs now, else asked once, else Lite's own.
-    old_media=""
+    set_up="$lite_has_state"
+    # The folder new files went in: the container's, else Lite's own.
     if [ "$lite_has_state" = true ] || [ -n "$($DOCKER inspect -f '{{.Id}}' "$LITE_NAME" 2>/dev/null || true)" ]; then
         old_media="$($DOCKER inspect -f '{{range .Mounts}}{{if eq .Destination "/data/media"}}{{.Source}}{{end}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
         if [ -z "$old_media" ]; then old_media="$LITE_HOME/media"; fi
     fi
-    media="$(absolute "${MEDIAGG_MEDIA:-}")"
-    if [ -z "$media" ] && [ -n "$old_media" ]; then media="$old_media"; fi
-    if [ -z "$media" ] && [ "$lite_has_state" = false ]; then
-        if { : >/dev/tty; } 2>/dev/null; then
-            media="$(absolute "$(read_path "Where should new films, series and music go? [$(tilde "$LITE_HOME/media")] ")")"
-        else
-            say "Where should new films, series and music go?"
-        fi
-        printf '  → %s\n\n' "$(absolute "${media:-$LITE_HOME/media}")"
+    mount_before="$(recorded mount-lite | tail -1)"
+    if [ -z "$mount_before" ]; then
+        mount_before="$($DOCKER inspect -f '{{range .Mounts}}{{if eq .Destination "/data/library/place"}}{{.Source}}{{end}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
     fi
-    if [ -z "$media" ]; then media="$LITE_HOME/media"; fi
-    check_media_folder "$media" "$old_media"
-    if [ -n "$old_media" ] && [ "$media" != "$old_media" ] && has_files "$old_media"; then previous_media="$old_media"; fi
+fi
+media_given="$(absolute "${MEDIAGG_MEDIA:-}")"
+mount="$(absolute "${MEDIAGG_MOUNT:-${MEDIAGG_LITE_READS:-}}")"
+if [ -z "$mount" ] && [ -n "$mount_before" ]; then
+    # Never reused without asking, where a terminal can answer.
+    mount="$mount_before"
+    if can_ask && ! ask_yes "Your mount location before was $mount_before. Use it again?"; then
+        printf '\n' 2>/dev/null >/dev/tty || true
+        mount="$(absolute "$(pick_mount "$mount_before")")"
+        if [ -z "$mount" ]; then mount="$mount_before"; fi
+        printf '  → %s\n\n' "$mount"
+    fi
+elif [ -z "$mount" ] && { [ "$set_up" = false ] || can_ask; }; then
+    # The default: a folder given for new files, else on a Mac ~/Movies, where macOS keeps films — not the whole
+    # home folder, whose Desktop and Documents macOS would ask about — else the home folder.
+    mount_default="$HOME"
+    if [ "$OS" = macos ] && [ -d "$HOME/Movies" ]; then mount_default="$HOME/Movies"; fi
+    if [ -n "$media_given" ]; then mount_default="$media_given"; fi
+    mount="$(absolute "$(pick_mount "$mount_default")")"
+    if [ -z "$mount" ]; then mount="$mount_default"; fi
+    printf '  → %s\n\n' "$mount"
+fi
+if [ -n "$mount" ] && [ ! -d "$mount" ]; then
+    if [ -n "$media_given" ] && [ "$mount" = "$media_given" ]; then
+        : # a new folder for new files, made below
+    else
+        fail "$mount is not a folder. Choose a drive or folder that is there."
+    fi
+fi
+case "$mount" in
+    /Volumes/*) say "macOS may ask once whether Mediagg can use that drive." ;;
+esac
+
+# Mediagg's folder: given (MEDIAGG_MEDIA); the one in use, on the same mount location — set up before, it is not
+# moved; else Mediagg/ in the mount location, made now. Lite moved to a new mount location keeps the old folder,
+# read-only, as a folder to read (PREVIOUS_MEDIA). The full stack's is never changed by a run again.
+found_before=""
+if [ -n "$media_given" ]; then
+    media="$media_given"
+elif [ -n "$old_media" ] && ! { [ "$EDITION" = lite ] && [ -n "$other_media" ] && [ -e "$old_media" ] && [ "$old_media" -ef "$other_media" ] && [ -n "$mount" ]; } &&
+    { [ "$EDITION" = full ] || [ -z "$mount" ] || [ -z "$mount_before" ] || [ "$mount" = "$mount_before" ] || [ "${old_media%/*}" = "$mount" ]; }; then
+    media="$old_media"
+elif [ -z "$mount" ]; then
+    media="$fallback_media"
+else
+    media="$(mediagg_folder_in "$mount")"
+    if ours "$media"; then found_before="$media"; fi
+    reason=""
+    if [ "$dry_run" = true ]; then
+        if ! ours "$media" && [ ! -w "$mount" ]; then reason="Permission denied"; fi
+    else
+        reason="$(make_mediagg_folder "$media")" || reason="${reason:-Permission denied}"
+    fi
+    if [ -n "$reason" ]; then
+        say "Mediagg cannot make its folder in $mount: $reason."
+        media="$fallback_media"
+        found_before=""
+    fi
+fi
+if [ "$EDITION" = full ] && [ -n "$old_media" ] && [ "$media" != "$old_media" ]; then
+    fail "Mediagg Server is set up with $old_media, and changing that folder is not offered yet. Run this again without MEDIAGG_MEDIA."
+fi
+check_media_folder "$media" "$old_media"
+if [ "$EDITION" = full ] && [ "$dry_run" = false ]; then
+    mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to — for a drive, its folder under /media or /mnt."
+    [ -w "$media" ] || fail "Cannot write to $media. Choose a folder you can write to."
+fi
+if [ "$EDITION" = lite ] && [ -n "$old_media" ] && [ "$media" != "$old_media" ] && has_files "$old_media"; then previous_media="$old_media"; fi
+if [ -n "$found_before" ] && [ "$found_before" != "$old_media" ]; then
+    say "Found Mediagg's folder from before: $(plural "$(count_in "$found_before" films)" film films), $(plural "$(count_in "$found_before" series)" series series), $(plural "$(count_in "$found_before" songs)" song songs)."
+fi
+printf 'Mediagg saves new films, series and music in %s.\n\n' "$media"
+case "$media" in
+    "$mount"/*) ;;
+    /Volumes/*) say "macOS may ask once whether Mediagg can use that drive." ;;
+esac
+if [ "$EDITION" = lite ]; then
     # Folders of films, series and music given by name, for scripts: mounted read-only at /data/library/<kind>,
-    # as before the drive or folder was asked — each is offered on Media folders as it is.
+    # as before the mount location was asked — each is offered on Media folders as it is.
     lite_films="$(absolute "${MEDIAGG_FILMS:-}")"
     lite_series="$(absolute "${MEDIAGG_SERIES:-}")"
     lite_music="$(absolute "${MEDIAGG_MUSIC:-}")"
@@ -1850,7 +2079,6 @@ else
         esac
     done
 fi
-
 
 # ---------------------------------------------------------------- after a restart, and staying awake
 # The dashboard's "Keep this computer awake" switch: the manager is in a container and cannot ask
@@ -2068,11 +2296,13 @@ addresses="$(printf '%s\n' $addresses | awk '!seen[$0]++' | grep -E '^(192\.168|
 # The page is up: wait for it, then print its link — a one-time setup link while it is unclaimed — and open it.
 started() {
     i=0
+    if [ "$fancy" = true ]; then step "Starting ${title}…" "$title is running"; fi
     until curl -fs -o /dev/null "http://127.0.0.1:$port/login"; do
         i=$((i + 1))
         [ "$i" -gt 60 ] && fail "$not_started See: $DOCKER logs $container"
         sleep 1
     done
+    if [ "$fancy" = true ]; then step_done; fi
 
     host=localhost
     if [ "$page_on_network" = true ]; then
@@ -2082,7 +2312,7 @@ started() {
         if [ -z "$host" ]; then host="$(hostname).local"; fi
     fi
     printf '\n'
-    say "$title is running."
+    if [ "$fancy" = false ]; then say "$title is running."; fi
     if [ -n "$token" ]; then
         url="http://$host:$port/setup?token=$token"
         if [ "$headless" = true ]; then
@@ -2094,7 +2324,7 @@ started() {
         url="http://$host:$port/"
         printf '%s\n' "Its dashboard:"
     fi
-    printf '\n    %s\n\n' "$url"
+    if [ "$fancy" = true ]; then printf '\n  %s→%s %s\n\n' "$c_accent" "$c_off" "$url"; else printf '\n    %s\n\n' "$url"; fi
     if [ "$shortcut_added" = true ]; then printf '%s\n' "$title is now in your Applications folder."; fi
     if [ -n "$then_line" ]; then printf '%s\n' "$then_line"; fi
     if [ "$DOCKER" = "sudo docker" ]; then
@@ -2160,13 +2390,13 @@ install_lite() {
     if [ -n "$lite_films" ]; then set -- "$@" -v "$lite_films:/data/library/films:ro"; fi
     if [ -n "$lite_series" ]; then set -- "$@" -v "$lite_series:/data/library/series:ro"; fi
     if [ -n "$lite_music" ]; then set -- "$@" -v "$lite_music:/data/library/music:ro"; fi
-    # The drive or folder it may use, read-only — not when it is the media folder or inside it, which is
-    # mounted already (writable, at /data/media).
-    case "$lite_reads/" in
-        "" | "/" | "$media"/*) lite_reads_mount="" ;;
-        *) lite_reads_mount="$lite_reads" ;;
+    # The Mediagg Mount Location, read-only — not when it is Mediagg's folder or inside it, which is mounted
+    # already (writable, at /data/media). Mediagg's folder inside it is mounted writable at /data/media too.
+    case "$mount/" in
+        "/" | "//" | "$media"/*) mount_inside="" ;;
+        *) mount_inside="$mount" ;;
     esac
-    if [ -n "$lite_reads_mount" ]; then set -- "$@" -v "$lite_reads_mount:/data/library/place:ro"; fi
+    if [ -n "$mount_inside" ]; then set -- "$@" -v "$mount_inside:/data/library/place:ro"; fi
     # Where the mounts are on this computer, so the page names a folder by its real path.
     host_paths="/data=$LITE_HOME"
     if [ "$media" != "$LITE_HOME/media" ]; then host_paths="$host_paths;/data/media=$media"; fi
@@ -2177,7 +2407,7 @@ install_lite() {
     if [ -n "$lite_films" ]; then host_paths="$host_paths;/data/library/films=$lite_films"; fi
     if [ -n "$lite_series" ]; then host_paths="$host_paths;/data/library/series=$lite_series"; fi
     if [ -n "$lite_music" ]; then host_paths="$host_paths;/data/library/music=$lite_music"; fi
-    if [ -n "$lite_reads_mount" ]; then host_paths="$host_paths;/data/library/place=$lite_reads_mount"; fi
+    if [ -n "$mount_inside" ]; then host_paths="$host_paths;/data/library/place=$mount_inside"; fi
     set -- "$@" \
         -e HOST_OS="$OS" \
         -e HOST_USER="$(id -un)" \
@@ -2203,7 +2433,7 @@ install_lite() {
 
     mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to."
     mkdir -p "$LITE_HOME" 2>/dev/null || fail "Cannot create $LITE_HOME. Set MEDIAGG_LITE_HOME to a folder you can write to."
-    step "Installing Mediagg Server Lite…"
+    step "Installing Mediagg Server Lite…" "Installed Mediagg Server Lite"
     if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
         $DOCKER pull --quiet "$IMAGE" >/dev/null || fail "Mediagg Server Lite could not be downloaded. Check this computer is online, then run this again."
     fi
@@ -2217,7 +2447,9 @@ install_lite() {
     # For --uninstall: Lite's folder and media folder, and the folders of yours it reads, never deleted.
     record home "$LITE_HOME"
     record media "$media"
-    printf '%s\n' "$lite_films" "$lite_series" "$lite_music" "$lite_reads_mount" | grep . | while IFS= read -r folder; do record existing "$folder"; done
+    record_only media-lite "$media"
+    printf '%s\n' "$lite_films" "$lite_series" "$lite_music" | grep . | while IFS= read -r folder; do record existing "$folder"; done
+    if [ -n "$mount" ]; then record_only mount-lite "$mount"; fi
     printf '%s\n' "$lite_previous" | sed -n 's#^[^=]*=##p' | while IFS= read -r folder; do record existing "$folder"; done
 
     page_on_network="$headless"
@@ -2226,7 +2458,6 @@ install_lite() {
     announce_fallback="$lite_name"
     not_started="Mediagg Server Lite did not start."
     then_line=""
-    if [ -n "$token" ]; then then_line="Add the films, series and music you already have in Settings › Media folders."; fi
     started
 }
 # Docker Desktop opened at sign-in, so the container is back after a restart (it is unless-stopped) — as the
@@ -2266,7 +2497,7 @@ fi
 
 # ---------------------------------------------------------------- the manager
 if [ "$dry_run" = false ]; then
-    step "Installing Mediagg Server…"
+    step "Installing Mediagg Server…" "Installed Mediagg Server"
     mkdir -p "$STACK_HOME/manager"
     $DOCKER network inspect "$NETWORK" >/dev/null 2>&1 || $DOCKER network create "$NETWORK" >/dev/null
     if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
@@ -2332,6 +2563,7 @@ set -- -d --name "$NAME" --restart unless-stopped \
     -e TZ="${zone:-Etc/UTC}" \
     -e BROWSE_ROOTS="$media" \
     -e MEDIA_FOLDER="$media" \
+    -e MOUNT_LOCATION="$mount" \
     -e SETUP_TOKEN="$token" \
     -e HOST_ADDRESSES="$addresses" \
     -e HOST_NAME="$computer" \
@@ -2339,6 +2571,16 @@ set -- -d --name "$NAME" --restart unless-stopped \
     -e MANAGER_PORT="$port" \
     -e PAGE_ON_NETWORK="$page_on_network" \
     -e HOST_BUSY_PORTS="$busy_ports"
+# The Mediagg Mount Location, read-only, and Mediagg's folder, writable, each at its own path — what the manager
+# lists on Media folders and writes its restore file into. Neither again when the stack's folder holds it.
+case "$mount/" in
+    "/" | "//" | "$STACK_HOME"/* | "$media"/*) ;;
+    *) set -- "$@" -v "$mount:$mount:ro" ;;
+esac
+case "$media/" in
+    "$STACK_HOME"/*) ;;
+    *) set -- "$@" -v "$media:$media" ;;
+esac
 if [ -n "$share_mode" ]; then set -- "$@" -p "127.0.0.1:$share:7980" -e "$share_mode=true" -e "SHARE_PORT=$share"; fi
 runtime_facts
 set -- "$@" -e MEDIAGG_RUNTIME="$RUNTIME_NAME" -e ENGINE_SET_UP_BY="$engine_by" -e ENGINE_HOME="$engine_home_fact" \
@@ -2358,6 +2600,8 @@ if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server" "$port"; fi
 # For --uninstall: the stack's folder, its media folder, and Mediagg's engine when it runs on it.
 record home "$STACK_HOME"
 record media "$media"
+record_only media-full "$media"
+if [ -n "$mount" ]; then record_only mount-full "$mount"; fi
 
 title="Mediagg Server"
 container="$NAME"

@@ -32,8 +32,8 @@ services stand — `All 9 running`, say — and has the dashboard's address with
   hand? `Watch in the browser` and `Request in the browser` open your media server and Seerr now.
   At the top, under the heading, **`Stream in Mediagg Web App`** — the Mediagg app in a tab of its own,
   on this computer or any other on your network, signed in as you are here, with nothing to install.
-  Below are the free space, paired devices, downloads and version; **Downloads**, how films and series
-  are fetched (see [Downloads](#downloads)); and **Services by media**: each part with its switches. A switch
+  Below are the free space, paired devices, downloads and version, and **Services by media**: each
+  part with its switches. A switch
   that is on opens its service's own page in a new tab; one that is off has `Turn on · 150 MB`, say.
 - **`How to use`** is the guide to this server: three ways in, easiest first — Mediagg, your browser,
   each service's own page — then `What happens when…` you ask for a film, follow a series, add files
@@ -53,7 +53,7 @@ Paired devices pick up what you turn on by themselves.
 
 ## Downloads
 
-**On `Home`, how films and series are fetched:**
+**`Downloads`** lists what is downloading. Below it, how films and series are fetched:
 
 - **`Download automatically`** — off to start with: a request, or a new episode of a series you
   follow, waits for you to choose its download (its releases in Mediagg, or Interactive Search in
