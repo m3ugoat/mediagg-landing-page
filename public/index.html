@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mediagg — your media, from your own servers, on every screen</title>
+<title>Mediagg — your media, on every screen</title>
 <meta name="description" content="Mediagg plays music, podcasts, films, shows and audiobooks from your device, your media servers and podcast feeds, on Android phones, Android TV, iPhone, iPad and in your browser. Mediagg Server sets up a home media server for you.">
 <link rel="canonical" href="https://mediagg.app/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Mediagg — your media, from your own servers, on every screen">
+<meta property="og:title" content="Mediagg — your media, on every screen">
 <meta property="og:description" content="Mediagg plays music, podcasts, films, shows and audiobooks from your device, your media servers and podcast feeds, on Android phones, Android TV, iPhone, iPad and in your browser. Mediagg Server sets up a home media server for you.">
 <meta property="og:url" content="https://mediagg.app/">
 <meta property="og:image" content="https://mediagg.app/icons/og.png">
@@ -18,237 +18,635 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/mediagg.png">
 <link rel="apple-touch-icon" href="/icons/mediagg.png">
 <style>
-/* Mediagg's own dark theme, the app's colours. System fonts only: the site loads nothing from
-   anyone but GitHub Pages, which is what the privacy policy says. */
-:root{--bg:#0F0E13;--bg2:#141218;--card:#19181E;--card2:#1D1B26;--line:#2B2930;--edge:#49454F;
-  --ink:#E6E0E9;--mute:#CAC4D0;--dim:#938F99;--accent:#D0BCFF;--accent2:#EADDFF;--on-accent:#381E72;
-  --chip:#4A4458;--chip-ink:#E8DEF8;--way:#3A2E1E;--way-ink:#FFD8A8;--self:#1E3540;--self-ink:#B6E3F5;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
-a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent2)}
-img{max-width:100%}
-h1,h2,h3{font-weight:700;letter-spacing:-.02em;margin:0}
-p{margin:0}
-.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
-.mute{color:var(--mute)}
-.small{font-size:15px}
-.lbl{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
-.btn{display:inline-flex;align-items:center;height:48px;padding:0 24px;border-radius:24px;font-weight:600;font-size:16px;white-space:nowrap}
-.btn.p{background:var(--accent);color:var(--on-accent)}.btn.p:hover{background:var(--accent2);color:var(--on-accent)}
-.btn.o{border:1px solid var(--dim);color:var(--ink)}.btn.o:hover{background:var(--line);color:var(--ink)}
-.chip{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:600;white-space:nowrap}
-.on{background:var(--chip);color:var(--chip-ink)}.way{background:var(--way);color:var(--way-ink)}.self{background:var(--self);color:var(--self-ink)}
-.card{background:var(--card);border-radius:24px;padding:24px}
-.pill{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:16px;background:var(--line);color:var(--ink);font-size:14px;font-weight:500}
-.cmd{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:12px 14px;max-width:640px}
-.cmd code{flex:1;min-width:0;font:15px var(--mono);color:var(--ink);overflow-x:auto;white-space:nowrap}
-.cmd button{flex:none;height:36px;padding:0 14px;border-radius:18px;border:0;background:var(--chip);color:var(--chip-ink);font:600 14px var(--sans);cursor:pointer}
-.play{display:block;line-height:0;margin:-10px -6px}
-.store{display:block;line-height:0}
-.top{position:sticky;top:0;z-index:5;background:rgba(15,14,19,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;align-items:center;gap:12px 28px;min-height:64px}
-.brand{display:flex;align-items:center;gap:12px;color:var(--ink);font-size:20px;font-weight:700}
-.brand:hover{color:var(--ink)}
-.brand img{border-radius:8px}
-.nav{display:flex;align-items:center;gap:4px 22px;margin-left:auto;font-size:15px;font-weight:500}
-.nav a{color:var(--mute)}.nav a:hover,.nav a[aria-current]{color:var(--ink)}
-.nav .btn,.nav .btn[aria-current]{height:40px;padding:0 18px;font-size:15px;color:var(--on-accent)}
-.sec{padding:80px 0}
-.head{display:flex;flex-direction:column;gap:14px;max-width:760px}
-.head h2{font-size:clamp(30px,4vw,44px);line-height:1.08}
-footer{border-top:1px solid var(--line);padding:40px 0 56px}
-footer .wrap{display:flex;flex-wrap:wrap;gap:24px 48px;align-items:flex-start}
-footer .who{flex:1 1 260px;display:flex;flex-direction:column;gap:10px}
-footer nav{display:flex;flex-direction:column;gap:8px;font-size:15px}
-footer .lbl{font-size:12px}
-.tm{font-size:13px;color:var(--mute)}
-@media (max-width:720px){.wrap{padding:0 20px}.nav .opt{display:none}.sec{padding:56px 0}}
-.hero{background:radial-gradient(ellipse 55% 70% at 78% 30%,rgba(120,70,200,.28),rgba(15,14,19,0) 70%)}
-.hero .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:48px;padding-top:80px;padding-bottom:80px}
-.hero .text{flex:1 1 480px;min-width:0;display:flex;flex-direction:column;gap:22px}
-.hero h1{font-size:clamp(40px,6vw,64px);line-height:1.03}
-.hero .lead{font-size:20px;max-width:560px}
-.hero .shots{flex:1 1 420px;min-width:0;display:flex;justify-content:center;align-items:flex-end;gap:20px}
-.shot{display:block;border-radius:28px;border:6px solid var(--line);background:#1D1B20;height:auto}
-.places{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.places a{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px;color:var(--ink)}
-.places a:hover{background:var(--card2);color:var(--ink)}
-.places strong{font-size:19px;font-weight:600}
-.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
-.grid4 .card{display:flex;flex-direction:column;gap:14px}
-.grid4 img{width:100%;height:300px;object-fit:cover;object-position:top;border-radius:16px}
-.grid4 h3{font-size:22px;font-weight:600}
-.grid4 p{font-size:15px}
-.split{display:flex;flex-wrap:wrap;align-items:center;gap:48px}
-.split .text{flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:16px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
-.two .card{display:flex;flex-direction:column;gap:14px;padding:28px}
-.two h3{font-size:24px;font-weight:600}
-.two .btn,.two .chip{align-self:flex-start}
-.also{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:28px 32px}
-.also h3{font-size:19px;font-weight:600;margin-bottom:6px}
-@media (max-width:720px){.hero .wrap{padding-top:44px;padding-bottom:44px;gap:32px}.hero .lead{font-size:18px}
-.hero .shots .shot:first-child{display:none}.places{grid-template-columns:repeat(2,minmax(0,1fr))}#arr-stack .card{padding:24px !important}.grid4 img{height:260px}.two{grid-template-columns:1fr}.two .btn{white-space:normal;height:auto;min-height:48px;padding:10px 22px}}
+body{margin:0;background:#0F0E13}
+a{color:#D0BCFF}a:hover{color:#EADDFF}
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px;box-sizing:border-box}
+.sec{padding:112px 0;border-top:1px solid #2B2930}
+.lbl{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#D0BCFF;margin:0 0 16px}
+.h2{font-size:48px;line-height:1.08;font-weight:700;letter-spacing:-.02em;margin:0;color:#E6E0E9}
+.lead{font-size:19px;line-height:1.55;color:#CAC4D0;margin:20px 0 0;max-width:680px}
+.chip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;background:#1D1B26;border:1px solid #2B2930;color:#E6E0E9;font-size:15px;white-space:nowrap}
+.chip small{color:#938F99;font-size:13px}
+.chip.cs{height:28px;padding:0 10px;font-size:13px;gap:6px}.chip.cs small{font-size:11px}
+.card{background:#19181E;border:1px solid #2B2930;border-radius:24px;box-sizing:border-box}
+.shot{display:block;border-radius:28px;border:1px solid #49454F;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.tv{display:block;width:100%;border-radius:16px;border:1px solid #49454F;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.facts{margin:16px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.facts li{display:flex;gap:10px;font-size:15px;line-height:1.45;color:#CAC4D0}
+.facts li::before{content:"";flex:0 0 6px;height:6px;margin-top:8px;border-radius:50%;background:#D0BCFF}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px;border-radius:999px;font-size:16px;font-weight:600;text-decoration:none;box-sizing:border-box}
+.btn.p{background:#D0BCFF;color:#381E72}.btn.p:hover{background:#EADDFF;color:#381E72}
+.btn.s{background:transparent;color:#E6E0E9;border:1px solid #49454F}.btn.s:hover{background:#1D1B26;color:#E6E0E9}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:24px}
+.ico{width:44px;height:44px;border-radius:14px;background:#4A4458;color:#E8DEF8;display:flex;align-items:center;justify-content:center;flex:0 0 44px}
+code.cmd{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:15px;color:#E6E0E9;background:#0F0E13;border:1px solid #2B2930;border-radius:14px;padding:16px 18px;overflow-x:auto;white-space:nowrap}
+table.m{width:100%;border-collapse:collapse;font-size:15px;min-width:820px}
+table.m th,table.m td{text-align:left;padding:16px 14px;border-bottom:1px solid #2B2930;vertical-align:top;line-height:1.4}
+table.m th{color:#938F99;font-weight:600;font-size:13px;letter-spacing:.04em;text-transform:uppercase}
+table.m td:first-child{color:#E6E0E9;font-weight:600}
+table.m td{color:#CAC4D0}
+.yes{color:#B6E3F5}.no{color:#938F99}
+nav a.n{color:#CAC4D0;text-decoration:none;font-size:15px}nav a.n:hover{color:#E6E0E9}
+.row{display:flex;gap:24px;align-items:flex-start;margin-top:24px}
+.row>figure{margin:0;min-width:0}
+.row img{display:block;width:100%;height:auto}
+.cap{margin-top:12px;color:#938F99;font-size:14px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:24px}
+.pair>figure{margin:0;min-width:0}
+@media (max-width:860px){.row{flex-wrap:wrap}.row>figure{flex:1 1 140px !important}.pair{grid-template-columns:1fr}
+.h2{font-size:34px}.sec{padding:72px 0}.hero-h1{font-size:44px !important}.hide-s{display:none !important}.wrap{padding:0 16px}}
+img[width][height]{height:auto}
+.play{display:block;width:174.6px;height:52px;overflow:hidden;border-radius:6px}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{-webkit-font-smoothing:antialiased}
 </style>
 </head>
 <body>
+<div style="background: #0F0E13; color: #E6E0E9; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; min-height: 100vh">
 
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="/"><img src="/icons/mediagg.png" alt="" width="32" height="32">Mediagg</a>
-    <nav class="nav" aria-label="Site">
-      <a class="opt" href="#plays">What it plays</a>
-      <a class="opt" href="#tv">On your TV</a>
-      <a class="opt" href="#browser">In your browser</a>
-      <a class="opt" href="/server/">Mediagg Server</a>
-      <a class="opt" href="/documentation">Documentation</a>
-      <a class="btn p" href="/get/">Get Mediagg</a>
-    </nav>
-  </div>
+<!-- Nav -->
+<header style="position: sticky; top: 0; z-index: 5; background: rgba(15,14,19,.86); backdrop-filter: blur(12px); border-bottom: 1px solid #2B2930">
+<div class="wrap" style="height: 72px; display: flex; align-items: center; gap: 32px">
+<a href="#top" style="display: flex; align-items: center; gap: 12px; text-decoration: none; color: #E6E0E9; font-size: 20px; font-weight: 700"><img width="192" height="192" src="/icons/mediagg.png" alt="" style="width: 36px; height: 36px; border-radius: 10px">Mediagg</a>
+<nav aria-label="Sections" class="hide-s" style="display: flex; gap: 28px; flex: 1">
+<a class="n" href="#plays">What it plays</a>
+<a class="n" href="#features">Features</a>
+<a class="n" href="#screens">Screens</a>
+<a class="n" href="#connect">Connect</a>
+<a class="n" href="#server">Mediagg Server</a>
+<a class="n" href="#where">What works where</a>
+</nav>
+<a class="btn p" href="#get" style="min-height: 44px; margin-left: auto">Get Mediagg</a>
+</div>
 </header>
 
-<main id="top">
-<section class="hero">
-  <div class="wrap">
-    <div class="text">
-      <div class="lbl">Android phone and TV · iPhone and iPad · Mac · your browser</div>
-      <h1>Your media, from your own servers, on every screen.</h1>
-      <p class="lead mute">Mediagg plays music, podcasts, films, shows and audiobooks from your device, your media servers and the podcasts you follow. On your phone, your tablet, your TV, your Mac and in your browser.</p>
-      <div id="download" style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px">
-        <a class="play" href="https://play.google.com/store/apps/details?id=app.mediagg"><img src="/icons/google-play-badge.png" alt="Get it on Google Play" width="194" height="75"></a>
-        <a class="store" href="https://apps.apple.com/app/mediagg/id6816731790"><img src="/icons/app-store-badge.svg" alt="Download on the App Store" width="156" height="52"></a>
-        <a class="btn p" href="https://github.com/m3ugoat/mediagg-releases/releases/download/mediagg-for-mac/Mediagg.dmg">Download for Mac</a>
-        <a class="btn o" href="/web/">Open Mediagg in your browser</a>
-      </div>
-      <p class="small mute">Apple TV is on the way. No server yet? <a href="/server/">Set one up with Mediagg Server</a>.</p>
-    </div>
-    <div class="shots" id="screens">
-      <img class="shot" src="/screens/02-server-activity.webp" width="540" height="1202" alt="A server's activity: mixes, continue watching and continue listening" style="width:230px;margin-bottom:48px">
-      <img class="shot" src="/screens/07-album.webp" width="540" height="1202" alt="An album: play, shuffle or pick a track" style="width:250px">
-    </div>
-  </div>
+<!-- Hero -->
+<section id="top" style="padding: 96px 0 104px; overflow: hidden">
+<div class="wrap" style="display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+<div style="flex: 1 1 480px; min-width: 0">
+<p class="lbl">Free · No account · No ads · No tracking</p>
+<h1 class="hero-h1" style="margin: 0; font-size: 68px; line-height: 1.02; letter-spacing: -.03em; font-weight: 800">One app for all your films, shows, music, audiobooks and podcasts.</h1>
+<p class="lead" style="font-size: 21px">Mediagg plays your media on your phone, tablet, computer and TV.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 36px">
+<a class="play" href="https://play.google.com/store/apps/details?id=app.mediagg"><img src="/icons/google-play-badge.png" alt="Get it on Google Play" width="646" height="250" style="display: block; height: 77.38px; width: auto; margin: -12.69px 0 0 -12.69px"></a>
+<a href="https://apps.apple.com/app/mediagg/id6816731790" aria-label="Download on the App Store"><img src="/icons/app-store-badge.svg" alt="Download on the App Store" width="156" height="52" style="height: 52px; width: auto; display: block"></a>
+<a class="btn s" href="https://github.com/m3ugoat/mediagg-releases/releases/download/mediagg-for-mac/Mediagg.dmg" style="min-height: 52px; height: 52px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>Download for Mac</a>
+<a class="btn p" href="/web/" style="min-height: 52px; height: 52px">Open in your browser</a>
+</div>
+<p style="margin: 28px 0 0; font-size: 15px; color: #938F99">Android · Android TV · iPhone and iPad · Mac · Any browser · <span style="color: #FFD8A8">Apple TV on the way</span></p>
+</div>
+<div style="flex: 1 1 520px; min-width: 0; position: relative; height: 620px" class="hide-s">
+<img width="1600" height="900" src="/screens/site/tv-home-2.webp" alt="Mediagg on Android TV: Home with Sprite Fright" class="tv" style="position: absolute; top: 0; right: -80px; width: 600px">
+<img width="720" height="1466" src="/screens/site/android-phone-add-server.webp" alt="Choose a provider on Android: Mediagg Server, Subsonic, Jellyfin, Audiobookshelf, Plex, Emby, Kodi, WebDAV, SMB" class="shot" style="position: absolute; top: 150px; left: 0; width: 210px; z-index: 1">
+<img width="720" height="1565" src="/screens/site/iphone-home.webp" alt="Home on iPhone: Watch next and Surprise me" class="shot" style="position: absolute; top: 70px; left: 170px; width: 250px; z-index: 3">
+<img width="720" height="1466" src="/screens/site/android-phone-music-player.webp" alt="Music player on Android" class="shot" style="position: absolute; top: 180px; left: 380px; width: 210px; z-index: 2">
+</div>
+</div>
 </section>
 
-<section aria-label="Where Mediagg runs" style="padding:8px 0 64px">
-  <div class="wrap places">
-    <a class="card" href="/get/"><span class="chip on">Google Play</span><strong>Android phone and tablet</strong></a>
-    <a class="card" href="/get/"><span class="chip on">Google Play</span><strong>Android TV</strong></a>
-    <a class="card" href="/get/#mac"><span class="chip on">Download</span><strong>Mac</strong></a>
-    <a class="card" href="/web/"><span class="chip on">mediagg.app/web</span><strong>Your browser</strong></a>
-    <a class="card" href="/server/"><span class="chip self">macOS · Linux</span><strong>Mediagg Server</strong></a>
-    <a class="card" href="https://apps.apple.com/app/mediagg/id6816731790"><span class="chip on">App Store</span><strong>iPhone and iPad</strong></a>
-    <a class="card" href="/get/"><span class="chip way">On the way</span><strong>Apple TV</strong></a>
-  </div>
+<!-- What it plays -->
+<section id="plays" class="sec">
+<div class="wrap">
+<p class="lbl">What it plays</p>
+<div class="grid4" style="margin-top: 8px">
+<article class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<div class="ico"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"></rect><path d="M11 18h2"></path></svg></div>
+<h3 style="margin: 0; font-size: 20px">On your device</h3>
+<p style="margin: 0; color: #CAC4D0; font-size: 15px; line-height: 1.5">Music, videos and audiobooks stored on your phone, tablet or computer.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip cs">Files on your device</span></div>
+</article>
+<article class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<div class="ico"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M12 18v3M8 21h8"></path></svg></div>
+<h3 style="margin: 0; font-size: 20px">Network shares</h3>
+<p style="margin: 0; color: #CAC4D0; font-size: 15px; line-height: 1.5">Shared folders on a NAS, a Windows PC, Nextcloud or any WebDAV server.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip cs">SMB <small>Android</small></span><span class="chip cs">WebDAV</span></div>
+</article>
+<article class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<div class="ico"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><path d="M7 7.5h.01M7 16.5h.01"></path></svg></div>
+<h3 style="margin: 0; font-size: 20px">Media servers</h3>
+<p style="margin: 0; color: #CAC4D0; font-size: 15px; line-height: 1.5">Progress syncs back to each server, so you continue where you left off.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip cs">Jellyfin</span><span class="chip cs">Plex</span><span class="chip cs">Emby</span><span class="chip cs">Navidrome and Subsonic</span><span class="chip cs">Audiobookshelf</span><span class="chip cs">Kodi</span><span class="chip cs" style="background: #4A4458; border-color: #4A4458; color: #E8DEF8">Mediagg Server</span></div>
+</article>
+<article class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<div class="ico"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"></path><circle cx="5" cy="19" r="1"></circle></svg></div>
+<h3 style="margin: 0; font-size: 20px">Online</h3>
+<p style="margin: 0; color: #CAC4D0; font-size: 15px; line-height: 1.5">Podcasts from any feed or directory, and M3U feeds by address.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span class="chip cs">Podcast feeds</span><span class="chip cs">M3U feeds</span></div>
+</article>
+</div>
+
+<div class="grid4" style="margin-top: 64px">
+<article class="card" style="padding: 24px; display: flex; flex-direction: column">
+<img loading="lazy" width="720" height="1466" src="/screens/site/android-phone-film-sintel.webp" alt="A film's page: Sintel" class="shot" style="width: 100%; max-width: 240px; aspect-ratio: 1080 / 2200; height: auto; object-fit: cover; object-position: top; align-self: center; border-radius: 22px">
+<h3 style="margin: 24px 0 0; font-size: 22px">Films and shows</h3>
+<ul class="facts"><li>Skip intros, recaps and credits</li><li>MKV, HEVC, 4K, DTS and 5.1 played as they are on iPhone and Mac</li><li>Subtitles: SRT, ASS, PGS, VobSub</li><li>Picture in picture</li></ul>
+</article>
+<article class="card" style="padding: 24px; display: flex; flex-direction: column">
+<img loading="lazy" width="720" height="1466" src="/screens/site/android-phone-music-player.webp" alt="The music player" class="shot" style="width: 100%; max-width: 240px; aspect-ratio: 1080 / 2200; height: auto; object-fit: cover; object-position: top; align-self: center; border-radius: 22px">
+<h3 style="margin: 24px 0 0; font-size: 22px">Music</h3>
+<ul class="facts"><li>Albums, artists, genres, years and folders</li><li>Synced lyrics</li><li>Mixes from your server's own suggestions</li><li>Favourites saved to the server</li></ul>
+</article>
+<article class="card" style="padding: 24px; display: flex; flex-direction: column">
+<img loading="lazy" width="540" height="1202" src="/screens/site/audiobook-player.webp" alt="The audiobook player" class="shot" style="width: 100%; max-width: 240px; aspect-ratio: 1080 / 2200; height: auto; object-fit: cover; object-position: top; align-self: center; border-radius: 22px">
+<h3 style="margin: 24px 0 0; font-size: 22px">Audiobooks</h3>
+<ul class="facts"><li>Chapters and bookmarks</li><li>Sleep timer to the end of a chapter</li><li>Playback speed</li><li>Audiobookshelf, or M4B and MP3 files</li></ul>
+</article>
+<article class="card" style="padding: 24px; display: flex; flex-direction: column">
+<img loading="lazy" width="540" height="1202" src="/screens/site/podcasts.webp" alt="Podcasts" class="shot" style="width: 100%; max-width: 240px; aspect-ratio: 1080 / 2200; height: auto; object-fit: cover; object-position: top; align-self: center; border-radius: 22px">
+<h3 style="margin: 24px 0 0; font-size: 22px">Podcasts</h3>
+<ul class="facts"><li>Search directories or paste any feed</li><li>Automatic downloads, with a limit</li><li>Chapters, show notes and transcripts</li><li>Sync with gpodder.net or Nextcloud</li></ul>
+</article>
+</div>
+</div>
 </section>
 
-<section class="sec" id="plays" style="padding-top:40px">
-  <div class="wrap" id="features" style="display:flex;flex-direction:column;gap:40px">
-    <div class="head" id="servers">
-      <div class="lbl">What it plays</div>
-      <h2>One library for what you own, run and follow.</h2>
-      <p class="mute">Sign in to several servers at once and browse them together.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:8px">
-        <span class="pill">Subsonic · Navidrome</span><span class="pill">Jellyfin</span><span class="pill">Plex</span><span class="pill">Emby</span><span class="pill">Audiobookshelf</span><span class="pill">Kodi</span><span class="pill">WebDAV</span><span class="pill">SMB</span><span class="pill">Podcast feeds</span><span class="pill">Station playlists</span><span class="pill">Your device</span>
-      </div>
-    </div>
-    <div class="grid4">
-      <article class="card"><img src="/screens/04-film.webp" width="540" height="1202" alt="A film's details" loading="lazy"><h3>Films and shows</h3><p class="mute">From Jellyfin, Plex and Emby. Continue watching picks up where you stopped.</p></article>
-      <article class="card"><img src="/screens/08-music-player.webp" width="540" height="1202" alt="The music player" loading="lazy"><h3>Music</h3><p class="mute">Albums, artists and mixes, synced lyrics, and favourites saved on your server too.</p></article>
-      <article class="card"><img src="/screens/09-audiobook.webp" width="540" height="1202" alt="An audiobook's chapters" loading="lazy"><h3>Audiobooks</h3><p class="mute">Every chapter with where it starts, bookmarks and a sleep timer.</p></article>
-      <article class="card" id="discover"><img src="/screens/12-podcasts.webp" width="540" height="1202" alt="Podcast subscriptions" loading="lazy"><h3>Podcasts</h3><p class="mute">Subscriptions, downloads, chapters and transcripts. OPML import, and sync with gpodder.net or Nextcloud.</p></article>
-    </div>
-  </div>
+<!-- Features -->
+<section id="features" class="sec" style="background: #141218">
+<div class="wrap">
+<p class="lbl">Features</p>
+<h2 class="h2">Everything in one app.</h2>
+<p class="lead">What each part of Mediagg does, and where it works.</p>
+
+<h3 style="margin: 48px 0 0; font-size: 13px; color: #D0BCFF; text-transform: uppercase; letter-spacing: .08em; font-weight: 600">Your library</h3>
+<article class="card" style="margin-top: 20px; padding: 36px; background: #1D1B26; border-color: #4A4458">
+<p style="margin: 0; font-size: 13px; color: #B6E3F5; text-transform: uppercase; letter-spacing: .06em; font-weight: 600">Local media</p>
+<h3 style="margin: 10px 0 0; font-size: 30px">The files on your device, as a proper library.</h3>
+<div class="grid2" style="margin-top: 8px">
+<ul class="facts">
+<li>Songs, videos, audiobooks and folders, sorted into albums, artists, genres and years</li>
+<li>Choose which folders are read. Tags and embedded covers are read as it scans, with a count as it goes</li>
+<li>Compilations keep each track's own cover</li>
+<li>Natural name order: 1, 2, 10</li>
+</ul>
+<ul class="facts">
+<li>Audiobooks grouped into books: an Audiobooks folder, CD and Disc subfolders, or one M4B file</li>
+<li>Open a file with Mediagg, share it to Mediagg, or drop it on the window: it plays and joins the queue</li>
+<li>MP3, M4A, M4B, AAC, FLAC, OGG, Opus, WAV, AIFF, WMA, MP4, M4V, MOV, MKV, WebM, AVI</li>
+</ul>
+</div>
+<p style="margin: 24px 0 0; color: #938F99; font-size: 14px">Android · iPhone and iPad · Mac · Chrome and Edge, with files kept on your computer</p>
+</article>
+
+
+<article class="card" style="margin-top: 24px; padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Search, Home and Library</h3>
+<ul class="facts">
+<li>One search across your device, podcasts and every server. Discover searches online. Paste a link to open it</li>
+<li>Edit Home: choose the shelves and what sits at the top, set their order, hide empty shelves</li>
+<li>Library: Subscriptions, Local media, Media servers, Playlists, Favourites, Downloads, History</li>
+<li>Arrange the tabs</li>
+<li>Statistics: what you listened to, and for how long</li>
+<li>On larger screens: the library at the side, panes you resize, drag and drop</li>
+</ul>
+</article>
+<h3 style="margin: 64px 0 0; font-size: 13px; color: #D0BCFF; text-transform: uppercase; letter-spacing: .08em; font-weight: 600">Watch and listen</h3>
+<div class="grid2" style="margin-top: 20px">
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Films and shows</h3>
+<ul class="facts">
+<li>Skip intro, recap, credits, preview and adverts, from Jellyfin's media segments</li>
+<li>Audio and subtitle tracks, subtitle size, thumbnails while you scrub</li>
+<li>Picture in picture on Android, iPhone and iPad</li>
+<li>Open videos in the mini player, the player, or full screen</li>
+<li>HDR and Dolby Vision on iPhone and iPad, with conversion to SDR when needed</li>
+<li>Trailers play in the app</li>
+</ul>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Music</h3>
+<ul class="facts">
+<li>Synced lyrics from LRC files, tags or LrcLib</li>
+<li>Media Server Mix, Local Media Mix, Surprise me and artist mixes</li>
+<li>Playlists saved back to Subsonic and Jellyfin</li>
+<li>Import M3U playlists from an address or a file</li>
+<li>Your own playlist covers</li>
+</ul>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Audiobooks and ebooks</h3>
+<ul class="facts">
+<li>From Audiobookshelf or your own files</li>
+<li>A seek bar for the whole book, chapters and bookmarks</li>
+<li>Sleep timer to the end of a chapter</li>
+<li>Ebook reader for EPUB and CBZ, and PDF where the device supports it, with reading settings</li>
+</ul>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Podcasts</h3>
+<ul class="facts">
+<li>Search Apple Podcasts and Podcast Index, or browse top charts by country</li>
+<li>Import OPML, or add any feed by its address</li>
+<li>Checks for new episodes on a schedule, on mobile data only if you allow it</li>
+<li>Chapters, transcripts and show notes</li>
+<li>Subscriptions and positions synced with gpodder.net or Nextcloud</li>
+</ul>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">M3U feeds</h3>
+<ul class="facts">
+<li>M3U playlists or any stream address</li>
+<li>The title that is playing, from the stream</li>
+<li>M3U files from your own GitHub repositories</li>
+<li>M3U feeds, podcasts, songs and films in the same queue</li>
+</ul>
+</article>
+</div>
+<h3 style="margin: 64px 0 0; font-size: 13px; color: #D0BCFF; text-transform: uppercase; letter-spacing: .08em; font-weight: 600">Playback</h3>
+<div class="grid2" style="margin-top: 20px">
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">One player for everything</h3>
+<ul class="facts">
+<li>Speed, sleep timer, and skip steps you choose</li>
+<li>Shuffle, and repeat the queue or one item</li>
+<li>Chapters, notes, bookmarks, lyrics and transcripts</li>
+<li>Queue: drag to reorder, choose where new items go, Play next</li>
+<li>Rewinds a few seconds when you resume</li>
+<li>Keyboard shortcuts and media keys on Mac, iPad and in the browser</li>
+<li>Lock screen, Control Centre and AirPods on iPhone. Notification controls on Android. Now Playing on Mac</li>
+</ul>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Downloads</h3>
+<ul class="facts">
+<li>Podcast episodes and items from your servers, kept for offline</li>
+<li>New episodes downloaded automatically, per podcast</li>
+<li>Limits for the queue, battery, mobile data and size</li>
+<li>Making room: rules for removing old downloads</li>
+</ul>
+<p style="margin: auto 0 0; padding-top: 20px; color: #938F99; font-size: 14px">Android · iPhone and iPad</p>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Casting</h3>
+<ul class="facts">
+<li>Chromecast and Google TV from Android (Google Play version)</li>
+<li>DLNA and UPnP from Android</li>
+<li>AirPlay from iPhone and iPad</li>
+</ul>
+</article>
+</div>
+<h3 style="margin: 64px 0 0; font-size: 13px; color: #D0BCFF; text-transform: uppercase; letter-spacing: .08em; font-weight: 600">Mac and browser</h3>
+<div class="grid2" style="margin-top: 20px">
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Mac</h3>
+<ul class="facts">
+<li>Signed and notarised. Also on Homebrew</li>
+<li>Updates itself</li>
+<li>MKV, HEVC, DTS and 5.1 played as they are, through VLC</li>
+<li>Open With and file associations</li>
+<li>Keeps the Mac awake while playing</li>
+<li>Finds servers on your network</li>
+</ul>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">In the browser</h3>
+<ul class="facts">
+<li>mediagg.app/web for Jellyfin and Subsonic, with nothing to install</li>
+<li>Or from your Mediagg Server, signed in to everything</li>
+<li>Links open straight in Mediagg</li>
+<li>Install app takes you to the right store for your device</li>
+</ul>
+</article>
+</div>
+<h3 style="margin: 64px 0 0; font-size: 13px; color: #D0BCFF; text-transform: uppercase; letter-spacing: .08em; font-weight: 600">Settings</h3>
+<div class="grid2" style="margin-top: 20px">
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Backup</h3>
+<ul class="facts">
+<li>Your library, history and queue saved to one file</li>
+<li>Automatic backup every 3 days. The last 5 are kept</li>
+<li>Export and import servers. Passwords are never written to the file</li>
+</ul>
+<p style="margin: auto 0 0; padding-top: 20px; color: #938F99; font-size: 14px">Not on TVs</p>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column">
+<h3 style="margin: 0; font-size: 22px">Appearance and support</h3>
+<ul class="facts">
+<li>Theme: System, Light, Dark or Pure black</li>
+<li>Colours from the artwork, the system, or one colour you choose</li>
+<li>Source icons on every item</li>
+<li>Crash logs, and Report an issue with the details filled in</li>
+</ul>
+</article>
+</div>
+</div>
 </section>
 
-<section class="sec" id="tv" style="background:var(--bg2)">
-  <div class="wrap split">
-    <div class="text">
-      <div class="lbl">Android TV · Apple TV</div>
-      <h2 style="font-size:clamp(30px,4vw,44px);line-height:1.08">Made for the remote.</h2>
-      <p class="mute">Android TV is on Google Play now, in the same listing as the phone app. Apple TV is on the way.</p>
-      <p class="mute"><strong style="color:var(--ink)">Add from phone.</strong> The TV shows a QR code. Scan it with your phone, tick what the TV should have, and press Send to the TV. No typing addresses and passwords with a remote.</p>
-    </div>
-    <div style="flex:2 1 560px;min-width:0">
-      <img src="/screens/tv/02-latest-films.webp" width="1600" height="900" alt="Latest films on Android TV" loading="lazy" style="display:block;width:100%;height:auto;border-radius:20px;border:1px solid var(--line)">
-    </div>
-  </div>
+<!-- TV -->
+<section class="sec" style="background: #141218">
+<div class="wrap">
+<p class="lbl">On the TV</p>
+<h2 class="h2">Made for the remote.</h2>
+<p class="lead">Android TV today, Apple TV on the way. No typing addresses with a remote: scan the code on the TV, tick what to send from your phone, done.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; margin-top: 48px; align-items: flex-end">
+<figure style="margin: 0; flex: 2 1 520px; min-width: 0">
+<img loading="lazy" width="1600" height="900" src="/screens/site/tv-pairing-code.webp" alt="The TV shows a code to scan" class="tv">
+<figcaption style="margin-top: 14px; color: #938F99; font-size: 14px">1. The TV shows a code.</figcaption>
+</figure>
+<figure style="margin: 0; flex: 0 1 220px; min-width: 0">
+<img loading="lazy" width="539" height="1200" src="/screens/site/phone-add-from-phone-checklist.webp" alt="The phone lists your servers to send" class="shot" style="width: 100%; border-radius: 22px">
+<figcaption style="margin-top: 14px; color: #938F99; font-size: 14px">2. Your phone ticks what to send.</figcaption>
+</figure>
+<figure style="margin: 0; flex: 2 1 520px; min-width: 0">
+<img loading="lazy" width="1600" height="900" src="/screens/site/tv-home.webp" alt="The TV Home with Caminandes: Llamigos" class="tv">
+<figcaption style="margin-top: 14px; color: #938F99; font-size: 14px">3. The TV has everything.</figcaption>
+</figure>
+</div>
+</div>
 </section>
 
-<section class="sec" id="browser">
-  <div class="wrap" style="display:flex;flex-direction:column;gap:32px">
-    <div class="head">
-      <div class="lbl">In your browser</div>
-      <h2>Nothing to install. Open it and sign in.</h2>
-      <p class="mute">The same Mediagg in a browser tab. Your sign-ins stay in that browser.</p>
-    </div>
-    <div class="two">
-      <div class="card">
-        <span class="chip on">mediagg.app/web</span>
-        <h3>From any browser</h3>
-        <p class="small mute">Jellyfin and Navidrome (and other Subsonic servers) on an https:// address. Browsers block web pages from the other kinds of server; the app reaches them all.</p>
-        <a class="btn p" href="/web/">Open Mediagg in your browser</a>
-      </div>
-      <div class="card">
-        <span class="chip self">On your Mediagg Server</span>
-        <h3>From your own server</h3>
-        <p class="small mute">Every service the server set up, already signed in. Open it from the server's Home with Stream in Mediagg Web App. Podcasts and pictures a browser blocks come through the server.</p>
-        <a class="btn o" href="/server/">About Mediagg Server</a>
-      </div>
-    </div>
-  </div>
+<!-- Screens -->
+<section id="screens" class="sec">
+<div class="wrap">
+<p class="lbl">Screens</p>
+<h2 class="h2">The same library on phone, tablet and TV.</h2>
+<p class="lead">Each device keeps its own layout. What you were watching is waiting on the next one.</p>
+
+<h3 style="margin: 64px 0 0; font-size: 22px">Android phone</h3>
+<div class="row">
+<figure style="flex: 1 1 0"><img loading="lazy" width="720" height="1466" src="/screens/site/android-phone-home.webp" alt="Android phone Home" class="shot" style="border-radius: 22px"><figcaption class="cap">Home</figcaption></figure>
+<figure style="flex: 1 1 0"><img loading="lazy" width="720" height="1467" src="/screens/site/android-phone-server-page.webp" alt="Android phone Media servers page for Mediagg Server" class="shot" style="border-radius: 22px"><figcaption class="cap">Media servers</figcaption></figure>
+<figure style="flex: 1 1 0"><img loading="lazy" width="720" height="1466" src="/screens/site/android-phone-film-sintel.webp" alt="Android phone film page for Sintel" class="shot" style="border-radius: 22px"><figcaption class="cap">Film page</figcaption></figure>
+<figure style="flex: 1 1 0"><img loading="lazy" width="720" height="1466" src="/screens/site/android-phone-player-sintel.webp" alt="Android phone player playing Sintel" class="shot" style="border-radius: 22px"><figcaption class="cap">Player</figcaption></figure>
+</div>
+
+<h3 style="margin: 72px 0 0; font-size: 22px">Android tablet</h3>
+<div class="pair">
+<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/android-tablet-home.webp" alt="Android tablet Home" class="tv"><figcaption class="cap">Home</figcaption></figure>
+<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/android-tablet-player.webp" alt="Android tablet now playing beside the films grid" class="tv"><figcaption class="cap">Now playing beside the library</figcaption></figure>
+</div>
+
+<h3 style="margin: 72px 0 0; font-size: 22px">Android TV</h3>
+<div class="pair">
+<figure><img loading="lazy" width="1600" height="900" src="/screens/site/tv-home-2.webp" alt="Android TV Home with Sprite Fright" class="tv"><figcaption class="cap">Home</figcaption></figure>
+<figure><img loading="lazy" width="1600" height="900" src="/screens/site/tv-films.webp" alt="Android TV Media servers page" class="tv"><figcaption class="cap">Media servers</figcaption></figure>
+<figure><img loading="lazy" width="1600" height="900" src="/screens/site/tv-film-sintel.webp" alt="Android TV film page for Sintel" class="tv"><figcaption class="cap">Film page</figcaption></figure>
+<figure><img loading="lazy" width="1600" height="900" src="/screens/site/tv-player-sintel.webp" alt="Android TV player playing Sintel" class="tv"><figcaption class="cap">Player</figcaption></figure>
+</div>
+
+<h3 style="margin: 72px 0 0; font-size: 22px">iPhone</h3>
+<div class="row">
+<figure style="flex: 1 1 0"><img loading="lazy" width="720" height="1565" src="/screens/site/iphone-home.webp" alt="iPhone Home" class="shot" style="border-radius: 22px"><figcaption class="cap">Home</figcaption></figure>
+<figure style="flex: 1 1 0"><img loading="lazy" width="720" height="1565" src="/screens/site/iphone-library.webp" alt="iPhone Media servers page for Mediagg Server" class="shot" style="border-radius: 22px"><figcaption class="cap">Media servers</figcaption></figure>
+<figure style="flex: 1 1 0"><img loading="lazy" width="720" height="1565" src="/screens/site/iphone-film-sintel.webp" alt="iPhone film page for Sintel" class="shot" style="border-radius: 22px"><figcaption class="cap">Film page</figcaption></figure>
+<figure style="flex: 1 1 0"><img loading="lazy" width="720" height="1565" src="/screens/site/iphone-player-sintel.webp" alt="iPhone player playing Sintel" class="shot" style="border-radius: 22px"><figcaption class="cap">Player</figcaption></figure>
+</div>
+
+<h3 style="margin: 72px 0 0; font-size: 22px">iPad</h3>
+<div class="row">
+<figure style="flex: 1.147 1 0"><img loading="lazy" width="1100" height="959" src="/screens/site/ipad-home.webp" alt="iPad Home" class="tv" style="border-radius: 20px"><figcaption class="cap">Home</figcaption></figure>
+<figure style="flex: 0.75 1 0"><img loading="lazy" width="1100" height="1466" src="/screens/site/ipad-film-sintel.webp" alt="iPad film page for Sintel" class="tv" style="border-radius: 20px"><figcaption class="cap">Film page</figcaption></figure>
+<figure style="flex: 0.75 1 0"><img loading="lazy" width="1100" height="1466" src="/screens/site/ipad-player.webp" alt="iPad player playing Sintel" class="tv" style="border-radius: 20px"><figcaption class="cap">Player</figcaption></figure>
+</div>
+
+</div>
 </section>
 
-<section aria-label="Mediagg Server" id="arr-stack" style="padding:0 0 80px">
-  <div class="wrap">
-    <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:32px;padding:40px;background:var(--card2)">
-      <div style="flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:12px">
-        <div class="lbl">Mediagg Server · macOS and Linux</div>
-        <h2 style="font-size:clamp(26px,3vw,36px);line-height:1.1">No server yet? Mediagg Server sets one up.</h2>
-        <p class="small mute">A Mac, a Raspberry Pi or a Linux computer becomes a home media server: Jellyfin, Navidrome, Audiobookshelf and the services that find more, each set up and connected for you.</p>
-      </div>
-      <div style="flex:1 1 470px;min-width:0;display:flex;flex-direction:column;gap:12px">
-        <div class="cmd"><code>curl -fsSL https://mediagg.app/install.sh | sh</code><button type="button" data-copy="curl -fsSL https://mediagg.app/install.sh | sh" aria-label="Copy the install command">Copy</button></div>
-        <a href="/server/" style="font-weight:600">How Mediagg Server works</a>
-      </div>
-    </div>
-  </div>
+<!-- Mediagg Server -->
+
+
+<!-- What works where -->
+<!-- Connect -->
+<section id="connect" class="sec">
+<div class="wrap">
+<p class="lbl">Connect</p>
+<h2 class="h2">Sign in to the servers you already have.</h2>
+<p class="lead">Add your media servers and request services once. Mediagg finds servers on your network and signs in with a code where the server supports it.</p>
+
+<article class="card" style="margin-top: 48px; padding: 36px">
+<div style="display: flex; flex-wrap: wrap; gap: 40px; align-items: center">
+<div style="flex: 1 1 460px; min-width: 0">
+<p style="margin: 0; font-size: 13px; color: #D0BCFF; text-transform: uppercase; letter-spacing: .06em; font-weight: 600">Servers and sign-in</p>
+<h3 style="margin: 10px 0 0; font-size: 30px">Choose a provider, sign in, and your library appears.</h3>
+<ul class="facts" style="margin-top: 20px">
+<li>Jellyfin, Emby, Plex, Subsonic (Navidrome, Airsonic, Gonic), Audiobookshelf, Kodi 19 and later, WebDAV, SMB</li>
+<li>Network shares: SMB on Android, WebDAV on every platform</li>
+<li>Found on this network: servers at home are listed for you</li>
+<li>Jellyfin Quick Connect and Plex link codes, so no passwords are typed</li>
+<li>Sign in with Mediagg Server: type the code it shows, then Add everything</li>
+<li>Live updates from Jellyfin, Emby and Audiobookshelf while the app is open</li>
+<li>Ratings, favourites and Identify go back to the server</li>
+</ul>
+</div>
+<div style="flex: 0 1 240px; min-width: 0; margin: 0 auto">
+<img loading="lazy" width="720" height="1466" src="/screens/site/android-phone-add-server.webp" alt="Choose a provider on Android" class="shot" style="width: 100%; border-radius: 22px">
+</div>
+</div>
+</article>
+
+<article class="card" style="margin-top: 24px; padding: 36px">
+<p style="margin: 0; font-size: 13px; color: #D0BCFF; text-transform: uppercase; letter-spacing: .06em; font-weight: 600">Requests</p>
+<h3 style="margin: 10px 0 0; font-size: 30px">Ask for a film. Choose the release yourself.</h3>
+<p style="margin: 14px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55; max-width: 760px">Mediagg works with Seerr and the services behind it, on your own server or on Mediagg Server. Discover what's new, request it, follow the queue and the calendar, and play it the moment it lands.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 40px; margin-top: 8px; align-items: flex-start">
+<div style="flex: 1 1 420px; min-width: 0">
+<ul class="facts" style="margin-top: 20px">
+<li>Discover films and series: Trending, Popular, Recommended and From your lists</li>
+<li>Request, approve or decline, from the phone or the TV</li>
+<li>With automatic downloads off, a request opens Choose release: every release found, and you pick one</li>
+<li>Calendar of films and episodes, Missing episodes and Cutoff unmet</li>
+<li>Activity: the queue, history and download clients. Pause, resume, or cancel and find another</li>
+<li>Health, disk space, scheduled tasks and backups for each service</li>
+<li>Subtitles from Bazarr</li>
+<li>A notification when what you asked for is ready to watch</li>
+<li>From a film in Radarr straight to playing it</li>
+</ul>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px">
+<span class="chip">Seerr</span><span class="chip">Sonarr</span><span class="chip">Radarr</span><span class="chip">Lidarr</span><span class="chip">Readarr</span><span class="chip">Prowlarr</span><span class="chip">Bazarr</span><span class="chip">Cleanuparr</span><span class="chip">qBittorrent</span><span class="chip">Transmission</span><span class="chip">Deluge</span><span class="chip">SABnzbd</span>
+</div>
+</div>
+<div style="flex: 1 1 460px; min-width: 0; margin-top: 24px">
+<img loading="lazy" width="1600" height="900" src="/screens/site/tv-requests.webp" alt="Requests and downloads on a TV" class="tv">
+</div>
+</div>
+<p style="margin: 24px 0 0; color: #938F99; font-size: 14px">Android · Android TV · iPhone and iPad · Mac · Mediagg Server in a browser</p>
+</article>
+
+</div>
 </section>
 
-<section aria-label="Also in Mediagg" style="padding:0 0 80px">
-  <div class="wrap also">
-    <div id="cast"><h3>Chromecast and DLNA</h3><p class="small mute">Cast to Chromecast and to DLNA/UPnP players, including files on your phone.</p></div>
-    <div><h3>One search</h3><p class="small mute">Your device, your podcasts and every server at once. Discover searches podcast directories.</p></div>
-    <div><h3>Downloads</h3><p class="small mute">Keep albums, films and episodes on the phone for when there is no connection.</p></div>
-    <div><h3>Station playlists</h3><p class="small mute">Radio and TV stations from m3u playlists, kept up to date, from a public directory or an <a href="/m3ugoat">m3ugoat</a> server.</p></div>
-  </div>
-</section>
-</main>
+<section id="server" class="sec" style="background: #141218">
+<div class="wrap">
+<p class="lbl">Mediagg Server</p>
+<h2 class="h2">Don't have your own server set up? Install one with a single command.</h2>
+<p class="lead">Mediagg Server turns a Mac, Raspberry Pi or Linux computer into a home media server. It comes in two editions, and the installer asks which one you want.</p>
 
-<footer>
-  <div class="wrap">
-    <div class="who">
-      <a class="brand" href="/" style="font-size:18px"><img src="/icons/mediagg.png" alt="" width="28" height="28">Mediagg</a>
-      <p class="tm">&copy; <span id="yr"></span> Mediagg. Google Play and the Google Play logo are trademarks of Google LLC.</p>
-    </div>
-    <nav aria-label="Get Mediagg"><div class="lbl">Get Mediagg</div><a href="/get/">Every platform</a><a href="/get/#mac">Mac</a><a href="/web/">In your browser</a><a href="/server/">Mediagg Server</a></nav>
-    <nav aria-label="Help"><div class="lbl">Help</div><a href="/documentation">Docs</a><a href="/documentation/arr-stack/">Mediagg Server guide</a><a href="https://github.com/m3ugoat/mediagg-releases/issues">Report an issue</a></nav>
-    <nav aria-label="About"><div class="lbl">About</div><a href="/privacy">Privacy</a><a href="/m3ugoat">m3ugoat</a><a href="https://buymeacoffee.com/m3ugoat" rel="noopener">Buy me a coffee</a></nav>
-  </div>
+<div class="grid2" style="margin-top: 40px; align-items: start">
+<article class="card" style="padding: 32px; background: #1D1B26; border-color: #4A4458">
+<h3 style="margin: 0; font-size: 22px">Mediagg Server Lite <span style="display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #4A4458; color: #E8DEF8; font-size: 12px; letter-spacing: .04em; vertical-align: middle">Recommended</span></h3>
+<p style="margin: 12px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">A single container that does everything a home media server needs, with no separate services to install or configure.</p>
+<ul class="facts" style="margin-top: 18px">
+<li><span><strong style="color: #E6E0E9">Films, series and music:</strong> streams to every Mediagg app, and converts a file when a device can't play its format.</span></li>
+<li><span><strong style="color: #E6E0E9">Requests:</strong> discover new films and series, request them, and approve or decline requests from others.</span></li>
+<li><span><strong style="color: #E6E0E9">Downloads:</strong> finds a release, downloads it, then renames and files it in your library.</span></li>
+<li><span><strong style="color: #E6E0E9">Your existing folders:</strong> reads the media you already have and never modifies it.</span></li>
+<li><span><strong style="color: #E6E0E9">Low memory use:</strong> approximately 200 MB, so it runs on a Raspberry Pi.</span></li>
+</ul>
+</article>
+<article class="card" style="padding: 32px">
+<h3 style="margin: 0; font-size: 22px">Mediagg Server</h3>
+<p style="margin: 12px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">For homes that also use third-party apps, or want to configure each service themselves. It installs, connects and manages approximately 12 services.</p>
+<ul class="facts" style="margin-top: 18px">
+<li><span><strong style="color: #E6E0E9">Installs the services you select:</strong> Jellyfin, Plex or Emby; Navidrome; Audiobookshelf; Sonarr, Radarr, Lidarr and Prowlarr; Bazarr; Seerr; qBittorrent.</span></li>
+<li><span><strong style="color: #E6E0E9">Connects them to each other:</strong> download clients, indexers, libraries and requests are configured automatically.</span></li>
+<li><span><strong style="color: #E6E0E9">Creates user accounts across every service:</strong> each user gets their own sign-in, library access and age rating.</span></li>
+<li><span><strong style="color: #E6E0E9">Repairs broken connections</strong> between services from the dashboard.</span></li>
+</ul>
+</article>
+</div>
+<p style="margin: 24px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55"><strong style="color: #E6E0E9">Both editions:</strong> one dashboard for media folders, users, devices and updates. Devices pair with a code or QR code.</p>
+
+<h3 style="margin: 64px 0 0; font-size: 26px">Setup</h3>
+<ol style="list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px">
+<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">1</span><strong style="font-size: 18px">Install</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Run one command, then select an edition.</span></li>
+<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">2</span><strong style="font-size: 18px">Add media</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Select the folders that contain your films, series and music. Mediagg reads them and never modifies them.</span></li>
+<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">3</span><strong style="font-size: 18px">Add devices</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Pair phones and TVs with a code or QR code. Add users with individual sign-ins and age ratings.</span></li>
+</ol>
+<div class="card" style="margin-top: 20px; padding: 32px; display: flex; flex-direction: column; gap: 14px">
+<p style="margin: 0; font-weight: 600; font-size: 17px">Install or update</p>
+<code class="cmd">curl -fsSL https://mediagg.app/install.sh | sh</code>
+<p style="margin: 8px 0 0; font-weight: 600; font-size: 17px">Uninstall</p>
+<code class="cmd">curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall</code>
+<p style="margin: 4px 0 0; color: #938F99; font-size: 14px">Uninstall removes whichever edition is there. Your films, series and music stay unless you say otherwise.</p>
+</div>
+
+<h3 style="margin: 64px 0 0; font-size: 26px">Editions</h3>
+<div class="grid2" style="margin-top: 24px">
+<article class="card" style="padding: 36px; display: flex; flex-direction: column; background: #1D1B26; border-color: #4A4458">
+<p style="margin: 0; font-size: 13px; color: #B6E3F5; text-transform: uppercase; letter-spacing: .06em; font-weight: 600">Recommended · Small enough for a Pi</p>
+<h3 style="margin: 10px 0 0; font-size: 30px">Mediagg Server Lite</h3>
+<p style="margin: 14px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">One container, with the Mediagg app as its only screen. It finds a title, lets you choose the release, downloads it, files it and plays it.</p>
+<ul class="facts" style="margin-top: 22px">
+<li>Films, series and music to every Mediagg app</li>
+<li>Reads the folders you already have, and never writes to them</li>
+<li>Scan for media whenever you move things</li>
+<li>Calendar, Discover and trailers</li>
+</ul>
+<p style="margin: auto 0 0; padding-top: 28px; color: #938F99; font-size: 14px">One container · around 200 MB of memory</p>
+</article>
+<article class="card" style="padding: 36px; display: flex; flex-direction: column">
+<p style="margin: 0; font-size: 13px; color: #938F99; text-transform: uppercase; letter-spacing: .06em; font-weight: 600">Everything, connected</p>
+<h3 style="margin: 10px 0 0; font-size: 30px">Mediagg Server</h3>
+<p style="margin: 14px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">The services you choose, each set up and joined to the others, with a dashboard for the household.</p>
+<ul class="facts" style="margin-top: 22px">
+<li>Jellyfin, Plex or Emby; Navidrome; Audiobookshelf</li>
+<li>If you want: Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, Bazarr, Seerr</li>
+<li>People with their own sign-in and age rating</li>
+<li>Pair a phone or TV with a six-digit code or a QR code</li>
+<li>Downloads and Requests pages: approve, pause, or find another release</li>
+<li>Media folders: one mount location, a folder browser, Scan all now</li>
+<li>Share outside your network with tailcat</li>
+<li>Mediagg in the browser, signed in to everything</li>
+</ul>
+<p style="margin: auto 0 0; padding-top: 28px; color: #938F99; font-size: 14px">About 12 services · 1.6 GB of memory</p>
+</article>
+</div>
+<h3 style="margin: 64px 0 0; font-size: 26px">Compare editions</h3>
+<div class="card" style="margin-top: 24px; padding: 8px 16px; overflow-x: auto">
+<table class="m" style="min-width: 640px">
+<thead><tr><th scope="col"></th><th scope="col">Mediagg Server Lite <span style="display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #4A4458; color: #E8DEF8; font-size: 11px; letter-spacing: .04em">Recommended</span></th><th scope="col">Mediagg Server</th></tr></thead>
+<tbody>
+<tr><td>Client apps</td><td>Mediagg</td><td>Mediagg, or third-party clients for Jellyfin, Plex, Emby, Subsonic and Audiobookshelf</td></tr>
+<tr><td>Films and series</td><td>Built in</td><td>Jellyfin, Plex or Emby</td></tr>
+<tr><td>Music</td><td>Built in</td><td>Navidrome</td></tr>
+<tr><td>Audiobooks and podcasts</td><td class="no">Not included</td><td>Audiobookshelf</td></tr>
+<tr><td>Requests and downloads</td><td>Built in</td><td>Seerr, Sonarr, Radarr and other services</td></tr>
+<tr><td>Deployment</td><td>Single container</td><td>Approximately 12 services</td></tr>
+<tr><td>Memory</td><td>Approximately 200 MB</td><td>Approximately 1.6 GB</td></tr>
+<tr><td>Recommended for</td><td>Low-memory devices such as Raspberry Pi</td><td>Compatibility with third-party apps and per-service configuration</td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin: 24px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55"><strong style="color: #E6E0E9">Remote access:</strong> share your server outside your local network with tailcat. Each link pairs one device and is single use.</p>
+
+<h3 style="margin: 72px 0 0; font-size: 26px">Mediagg Server Lite dashboard</h3>
+<p style="margin: 10px 0 0; color: #CAC4D0; font-size: 16px">Folders, devices, people and the engine, from any browser on your network.</p>
+<div class="pair">
+<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/lite-dashboard-home.webp" alt="Lite dashboard Home" class="tv"><figcaption class="cap">Home</figcaption></figure>
+<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/lite-dashboard-add-device.webp" alt="Devices: Add a device with a QR code and pairing code" class="tv"><figcaption class="cap">Devices</figcaption></figure>
+</div>
+
+<h3 style="margin: 72px 0 0; font-size: 26px">Mediagg Server dashboard</h3>
+<p style="margin: 10px 0 0; color: #CAC4D0; font-size: 16px">Every service in one place: turn each on or off, and see what it is doing.</p>
+<div class="pair">
+<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/server-dashboard-home.webp" alt="Mediagg Server dashboard Home" class="tv"><figcaption class="cap">Home</figcaption></figure>
+<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/server-dashboard-films-series.webp" alt="Films and Series services" class="tv"><figcaption class="cap">Films &amp; Series</figcaption></figure>
+</div>
+
+</div>
+</section><section id="where" class="sec">
+<div class="wrap">
+<p class="lbl">What works where</p>
+<h2 class="h2">Every platform, side by side.</h2>
+<div class="card" style="margin-top: 40px; padding: 8px 16px; overflow-x: auto">
+<table class="m">
+<thead><tr><th scope="col"></th><th scope="col">Android</th><th scope="col">iPhone and iPad</th><th scope="col">Mac</th><th scope="col">mediagg.app/web</th><th scope="col">Your Mediagg Server, in a browser</th></tr></thead>
+<tbody>
+<tr><td>Local media</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Chrome and Edge</td><td>Chrome and Edge</td></tr>
+<tr><td>Open a file with Mediagg</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Drop it on the page</td><td>Drop it on the page</td></tr>
+<tr><td>Jellyfin, Navidrome</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Yes, on an https:// address</td><td class="yes">Yes</td></tr>
+<tr><td>Audiobookshelf</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td><td>The one it set up</td></tr>
+<tr><td>Plex, Emby, Kodi, WebDAV, SMB</td><td class="yes">Yes</td><td>All but SMB</td><td>All but SMB</td><td class="no">No</td><td class="no">No</td></tr>
+<tr><td>Films as they are: MKV, HEVC, DTS, 5.1</td><td class="yes">Yes</td><td>Yes, through VLC</td><td>Yes, through VLC</td><td>What the browser plays</td><td>What the browser plays; the server converts the rest</td></tr>
+<tr><td>Podcasts</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Where the host allows it</td><td class="yes">Yes</td></tr>
+<tr><td>Requests: Seerr, Sonarr, Radarr</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td><td class="yes">Yes</td></tr>
+<tr><td>Picture in picture</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+<tr><td>Keyboard shortcuts</td><td class="no">No</td><td>iPad with a keyboard</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+<tr><td>Backup to a file</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+<tr><td>A friend's server, shared through tailcat</td><td class="yes">Yes</td><td class="no">Not yet</td><td class="no">Not yet</td><td class="no">Not yet</td><td class="no">Not yet</td></tr>
+<tr><td>Downloads for offline</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+<tr><td>Casting</td><td>Chromecast, DLNA</td><td>AirPlay</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<!-- Get -->
+<section id="get" class="sec" style="background: #141218">
+<div class="wrap">
+<p class="lbl">Get Mediagg</p>
+<h2 class="h2">Free, everywhere you watch and listen.</h2>
+<div class="grid4" style="margin-top: 48px">
+<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 20px">Android and Android TV</h3>
+<p style="margin: 0 0 12px; color: #938F99; font-size: 15px">One listing for phone, tablet and TV.</p>
+<a class="play" href="https://play.google.com/store/apps/details?id=app.mediagg" style="margin-top: auto"><img loading="lazy" src="/icons/google-play-badge.png" alt="Get it on Google Play" width="646" height="250" style="display: block; height: 77.38px; width: auto; margin: -12.69px 0 0 -12.69px"></a>
+</div>
+<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 20px">iPhone and iPad</h3>
+<p style="margin: 0 0 12px; color: #938F99; font-size: 15px">From the App Store.</p>
+<div style="margin-top: auto"><a href="https://apps.apple.com/app/mediagg/id6816731790" aria-label="Download on the App Store"><img loading="lazy" src="/icons/app-store-badge.svg" alt="Download on the App Store" width="156" height="52" style="height: 52px; width: auto; display: block"></a></div>
+</div>
+<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 20px">Mac</h3>
+<p style="margin: 0 0 12px; color: #938F99; font-size: 15px">Apple silicon and Intel, macOS 13 or later. Updates itself.</p>
+<a class="btn s" href="https://github.com/m3ugoat/mediagg-releases/releases/download/mediagg-for-mac/Mediagg.dmg" style="margin-top: auto">Download for Mac</a>
+</div>
+<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 20px">In your browser</h3>
+<p style="margin: 0 0 12px; color: #938F99; font-size: 15px">Nothing to install. Open it and sign in.</p>
+<a class="btn p" href="/web/" style="margin-top: auto">Open Mediagg</a>
+</div>
+</div>
+<p style="margin: 28px 0 0; color: #938F99; font-size: 15px"><span style="display: inline-block; padding: 4px 12px; border-radius: 999px; background: #3A2E1E; color: #FFD8A8; font-size: 13px; font-weight: 600; margin-right: 10px">On the way</span>Apple TV</p>
+</div>
+</section>
+
+<!-- Footer -->
+<footer style="border-top: 1px solid #2B2930; padding: 48px 0 64px">
+<div class="wrap" style="display: flex; flex-wrap: wrap; gap: 32px; justify-content: space-between; align-items: flex-start">
+<div style="display: flex; align-items: center; gap: 12px"><img loading="lazy" width="192" height="192" src="/icons/mediagg.png" alt="" style="width: 32px; height: 32px; border-radius: 9px"><span style="font-weight: 700">Mediagg</span></div>
+<nav aria-label="Footer" style="display: flex; flex-wrap: wrap; gap: 24px">
+<a class="n" href="#get">Get Mediagg</a><a class="n" href="#server">Mediagg Server</a><a class="n" href="/documentation">Documentation</a><a class="n" href="/privacy">Privacy</a>
+</nav>
+<p style="margin: 0; color: #938F99; font-size: 14px; width: 100%">No account, no ads, no tracking.</p>
+<p style="margin: 0; color: #938F99; font-size: 13px; line-height: 1.6; width: 100%">Screenshots show free media. Sintel, Wing It!, Sprite Fright, Caminandes, Agent 327 and other films © Blender Foundation, studio.blender.org, CC BY. Superman (1941–43) Fleischer Studios, Bonanza and The Beverly Hillbillies: public domain. Music by Broke For Free, Jesse Spillane, Josh Woodward, Lee Rosevere, Kai Engel and Chris Zabriskie, CC BY. Artwork and metadata from TMDB.</p>
+<p style="margin: 0; color: #938F99; font-size: 13px; line-height: 1.6; width: 100%">Google Play and the Google Play logo are trademarks of Google LLC.</p>
+</div>
 </footer>
 
-<script>
-document.getElementById('yr').textContent = new Date().getFullYear();
-document.querySelectorAll('[data-copy]').forEach(function (b) {
-  b.addEventListener('click', function () {
-    navigator.clipboard.writeText(b.dataset.copy).then(function () {
-      b.textContent = 'Copied';
-      setTimeout(function () { b.textContent = 'Copy'; }, 1500);
-    });
-  });
-});
-</script>
+</div>
 </body>
 </html>
