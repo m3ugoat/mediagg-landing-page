@@ -105,6 +105,12 @@ have changes. Whatever an older version did not set up is put right as the new o
 need to repair. If the new version runs newer, tested versions of the services, an `Updates for` card
 follows, naming them, with `Update services`. Each restarts, and its settings stay.
 
+Mediagg Server Lite says so on its page too — `Mediagg Server Lite 0.24.0 is out` — with an
+`Update to 0.24.0` button. Updating restarts Mediagg Server Lite, which is back in a minute; nothing
+you have changes. If an update fails, the card says why. The button is there once Mediagg Server Lite
+has been installed or updated with the install command from 0.23.1 on; before that, the card shows the
+install command to run again.
+
 It looks for a new version by itself every six hours; `Check for updates`, under `Settings`, looks
 now. Running the install command again does the same as updating.
 
