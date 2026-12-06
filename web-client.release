@@ -1,4 +1,4 @@
 # Which build of Mediagg in the browser mediagg.app/web/ serves: a release of m3ugoat/mediagg-releases
 # and its web-client.tar.gz's sha256. mediagg-arr-stack's web-client.sh makes the release and prints
 # this line; changing it is a deploy (.github/workflows/pages.yml).
-web-client-02e5e03db642 f4dd0bc70dc0689214991f4cf0e843b936c28bf6cae9956ce7bcdbd3a63670ce
+web-client-7890905c0355 0b3ccfe69b16c906c256609333cf7d959cd85bf4f7c7fa60c8cf03700c013153
