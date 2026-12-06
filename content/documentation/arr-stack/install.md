@@ -75,5 +75,6 @@ Next: [Setting it up](/documentation/arr-stack/set-up).
 ## Running it again
 
 The same command updates the server when a new version is out, and repairs an install that went wrong.
-It keeps your folder, your password and everything you have set up, and prints
-`Mediagg Server is running:` with the dashboard's address.
+It asks nothing: it keeps the edition, your folder, your password and everything you have set up. It
+says what it did — `Updated Mediagg Server Lite 0.23.0 → 0.23.1`, or that the version you have is up
+to date — and prints `Its dashboard:` with the dashboard's address.

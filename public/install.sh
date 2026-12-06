@@ -18,9 +18,12 @@
 # Its first question is which: Mediagg Server Lite (recommended, the default, one container, the bible's
 # docs/11-lite-server.md), or Mediagg Server. Enter, or no terminal to ask in, means Lite. MEDIAGG_EDITION
 # (lite or full), --lite or --full answers it ahead; once one is set up here, a run again is for that one
-# and asks nothing.
+# and asks nothing (both set up: Lite).
 #
-# Running it again is safe: it restarts the manager on the newest version and keeps everything.
+# Running it again is the update, and safe: it says what it found ("Updating Mediagg Server Lite 0.22.1…"),
+# asks nothing — the mount location before is kept, and none before stays none — restarts the server on the
+# newest version and keeps everything. For Lite it also sets up the helper behind its page's Update button
+# (Lite's Update button, below).
 # macOS and Linux; Windows follows. What differs between them is in the functions below, named by
 # platform — the manager itself is the same container on both.
 set -eu
@@ -719,7 +722,7 @@ uninstall_everything() {
     homes_here="$(printf '%s\n' "$homes" | while IFS= read -r h; do if [ -n "$h" ] && [ -d "$h" ]; then printf '%s\n' "$h"; fi; done)"
     added=""
     if [ "$OS" = macos ]; then
-        for item in app.mediagg.arrstack app.mediagg.arrstack.awake app.mediagg.lite app.mediagg.bonjour app.mediagg.bonjour-lite app.mediagg.engine $(recorded launchagent); do
+        for item in app.mediagg.arrstack app.mediagg.arrstack.awake app.mediagg.lite app.mediagg.lite.update app.mediagg.bonjour app.mediagg.bonjour-lite app.mediagg.engine $(recorded launchagent); do
             if [ -f "$agents/$item.plist" ]; then added="$added $item"; fi
         done
         added="$(lines $added | tr '\n' ' ')"
@@ -734,6 +737,11 @@ uninstall_everything() {
         "$(recorded announce-file)" "$(recorded announce-state)" | while IFS= read -r f; do if [ -e "$f" ]; then printf '%s\n' "$f"; fi; done)"
     avahi_gone="$(lines "$AVAHI_SERVICES/mediagg.service" "$AVAHI_SERVICES/mediagg-lite.service" "$(recorded avahi-service)" |
         while IFS= read -r f; do if [ -e "$f" ] && grep -q '_mediagg._tcp' "$f" 2>/dev/null; then printf '%s\n' "$f"; fi; done)"
+    # Lite's update from its page: the helper, its app on a Mac, and on Linux its crontab line.
+    update_gone="$(lines "$HOME/.mediagg/lite-update.sh" "$HOME/.mediagg/Mediagg Lite Update.app" "$(recorded lite-update-script)" |
+        while IFS= read -r f; do if [ -e "$f" ]; then printf '%s\n' "$f"; fi; done)"
+    cron_gone=false
+    if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -qF "# mediagg-lite-update"; then cron_gone=true; fi
     units=""
     if [ "$OS" = linux ]; then
         for unit in mediagg-awake.path mediagg-awake.service $(recorded systemd); do
@@ -881,6 +889,8 @@ EOF
     for unit in $units; do printf '  Removes: /etc/systemd/system/%s\n' "$unit"; done
     # One path a line, and names with spaces (Mediagg Lite Bonjour.app) kept whole.
     if [ -n "$announce_gone$avahi_gone" ]; then printf '%s\n%s\n' "$announce_gone" "$avahi_gone" | while IFS= read -r f; do if [ -n "$f" ]; then printf '  Removes: %s\n' "$f"; fi; done; fi
+    if [ -n "$update_gone" ]; then printf '%s\n' "$update_gone" | while IFS= read -r f; do printf '  Removes: %s\n' "$f"; done; fi
+    if [ "$cron_gone" = true ]; then printf "  Removes: the crontab line that updates Mediagg Server Lite from its page (# mediagg-lite-update)\n"; fi
     if [ -n "$own_containers" ]; then
         printf '  Removes: containers %s, their volumes, the network %s, and the images Mediagg pulled\n' "$(printf '%s\n' "$own_containers" | paste -sd, - | sed 's/,/, /g')" "$NETWORK"
     fi
@@ -914,6 +924,11 @@ EOF
     done
     if [ -n "$shortcuts" ]; then printf '%s\n' "$shortcuts" | while IFS= read -r app; do rm -rf "$app"; done; fi
     if [ -n "$announce_gone" ]; then printf '%s\n' "$announce_gone" | while IFS= read -r f; do if [ -n "$f" ]; then rm -rf "$f"; fi; done; fi
+    if [ -n "$update_gone" ]; then printf '%s\n' "$update_gone" | while IFS= read -r f; do rm -rf "$f"; done; fi
+    if [ "$cron_gone" = true ]; then
+        { crontab -l 2>/dev/null | grep -vF "# mediagg-lite-update" || true; } | crontab - 2>/dev/null || left="$left
+the crontab line marked # mediagg-lite-update (crontab -e)"
+    fi
     for f in $avahi_gone; do $SUDO rm -f "$f" 2>/dev/null || left="$left
 $f (removing it needs sudo)"; done
     if [ -n "$units" ]; then
@@ -1600,6 +1615,7 @@ status_edition() { # title container home edition
             esac
         fi
         printf '  Version: %s\n' "${version:-unknown}"
+        if [ "$4" = lite ]; then lite_update_status "$3"; fi
         announce_status "$4"
     elif [ -d "$3/manager" ]; then
         if [ "$RUNTIME" = mediagg ] && [ "$(engine_status)" != Running ]; then
@@ -1611,6 +1627,28 @@ status_edition() { # title container home edition
         return 1
     fi
     printf '  Its folder: %s\n' "$3"
+}
+# Lite's update from its page: whether its helper is set up (lite_update_helper), and how the last one went.
+lite_update_status() { # home
+    helper=false
+    if [ -f "$1/update/helper" ] && [ -x "$HOME/.mediagg/lite-update.sh" ]; then
+        if [ "$OS" = macos ] && [ -f "$HOME/Library/LaunchAgents/app.mediagg.lite.update.plist" ]; then helper="the LaunchAgent app.mediagg.lite.update"; fi
+        if [ "$OS" = linux ] && crontab -l 2>/dev/null | grep -qF "# mediagg-lite-update"; then helper="a crontab line (# mediagg-lite-update)"; fi
+    fi
+    if [ "$helper" = false ]; then
+        printf '  Update from its page: not set up (run the install command again)\n'
+        return 0
+    fi
+    last="$(sed -n 's/^state=//p' "$1/update/status" 2>/dev/null | head -1)"
+    case "$last" in
+        running) last=", updating now" ;;
+        done)
+            v="$(sed -n 's/^version=//p' "$1/update/status" | head -1)"
+            last=", last update done${v:+ ($v)}"
+            ;;
+        failed) last=", last update failed: $(sed -n 's/^reason=//p' "$1/update/status" | head -1)" ;;
+    esac
+    printf '  Update from its page: on, by %s%s\n' "$helper" "$last"
 }
 status_everything() {
     "facts_$OS"
@@ -1714,8 +1752,9 @@ if [ "$mode" = status ]; then status_everything; fi
 if [ -n "$mode" ]; then start_stop; fi
 
 # ---------------------------------------------------------------- which Mediagg Server
-# The first question — unless one of them is set up here already and the other is not: then this run
-# is for that one (an existing full install stays the full edition). Lite is the recommended, first and
+# The first question, asked only on a first install: once one of them is set up here, this run is for that
+# one and asks nothing (an existing full install stays the full edition). With both set up, it is Lite's, the
+# recommended one, and the full edition is named with how to update it. Lite is the recommended, first and
 # default choice: Enter picks it, and so does a run without a terminal to ask in. Mediagg Server
 # for macOS (MEDIAGG_ENGINE_LIMACTL), which is the full stack's.
 if [ -z "$EDITION" ] && [ "$RUN_BY_APP" = true ]; then EDITION=full; fi
@@ -1727,7 +1766,9 @@ if [ -z "$EDITION" ]; then
     EDITION=lite
     if [ "$full_there" = true ] && [ "$lite_there" = false ]; then
         EDITION=full
-    elif [ "$full_there" = "$lite_there" ] &&
+    elif [ "$full_there" = true ]; then
+        say "Mediagg Server Lite and Mediagg Server are both on this computer: this run updates Mediagg Server Lite. Mediagg Server updates from its own page, or with --full."
+    elif [ "$full_there" = false ] && [ "$lite_there" = false ] &&
         { question "Which Mediagg Server?" && printf '  1  %s\n  2  %s\n' "Mediagg Server Lite (recommended)" "Mediagg Server"; } 2>/dev/null >/dev/tty; then
         while :; do
             printf '> ' 2>/dev/null >/dev/tty
@@ -1817,9 +1858,11 @@ fi
 # container(s) — never the whole home folder, which made macOS ask about Dropbox, Desktop and drives the user
 # never pointed it at. Its one writable part is Mediagg's own folder inside it, `Mediagg/` (Films, Series, Music,
 # Downloading), marked by .mediagg/folder.json; a `Mediagg/` without that mark is someone else's, and `Mediagg 2`
-# is made beside it. MEDIAGG_MOUNT gives the location ahead (MEDIAGG_LITE_READS, its earlier name, too). On a run
-# again the one before is offered, and taken without asking only where there is no terminal to ask in.
-# Finder's or the desktop's folder picker where there is one, else typed, Enter taking [default].
+# is made beside it. MEDIAGG_MOUNT gives the location ahead (MEDIAGG_LITE_READS, its earlier name, too), and changes
+# it on a run again. Asked only on a first install: a run again — the update — asks nothing and keeps the one
+# before; with none on record (a Lite set up before 0.23.0, which asked none), it mounts none, and the server
+# keeps exactly the access it had. Finder's or the desktop's folder picker where there is one, else typed,
+# Enter taking [default].
 MOUNT_QUESTION="Choose Mediagg Mount Location. Mediagg can only access this location."
 pick_mount() { # default
     if [ "$OS" = macos ] && [ -z "${SSH_CONNECTION:-}" ] && command -v osascript >/dev/null 2>&1; then
@@ -1833,18 +1876,6 @@ pick_mount() { # default
         read_path "[$(tilde "$1")] "
     fi
 }
-# A question whose answer is Yes unless n: asked only where a terminal can answer it.
-ask_yes() {
-    if [ "$fancy" = true ]; then
-        printf '%s%s%s %s [Y/n] ' "$c_bold$c_accent" "$g_ask" "$c_off" "$1" 2>/dev/null >/dev/tty || return 0
-    else
-        printf '%s [Y/n] ' "$1" 2>/dev/null >/dev/tty || return 0
-    fi
-    read -r answer 2>/dev/null </dev/tty || answer=""
-    case "$answer" in n | N | no | No | NO) return 1 ;; esac
-    return 0
-}
-can_ask() { { : >/dev/tty; } 2>/dev/null; }
 # Asked in the terminal. Under `curl | sh` the script is stdin, so the answer comes from the terminal
 # itself. bash's own line editor where there is bash: Tab completes a path, as at a prompt; the
 # answer goes through a file, since its editing is drawn on the terminal.
@@ -1962,7 +1993,7 @@ if [ "$EDITION" = full ]; then
     fallback_media="$STACK_HOME/media"
     if [ -f "$state" ]; then old_media="$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$state" | head -1)"; fi
     set_up=false
-    if [ -f "$state" ]; then set_up=true; fi
+    if [ -f "$state" ] || [ -n "$($DOCKER inspect -f '{{.Id}}' "$NAME" 2>/dev/null || true)" ]; then set_up=true; fi
     # Before: as recorded, else the manager's own (MOUNT_LOCATION), else — set up before it was asked — its media folder.
     mount_before="$(recorded mount-full | tail -1)"
     if [ -z "$mount_before" ]; then
@@ -1990,24 +2021,36 @@ else
     if [ -z "$mount_before" ]; then
         mount_before="$($DOCKER inspect -f '{{range .Mounts}}{{if eq .Destination "/data/library/place"}}{{.Source}}{{end}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
     fi
+    # Set up here: a state, a container, or Lite's own folder for the manager. Not the record alone, which
+    # --uninstall keeps the mount location in: a reinstall is a first install, and offers it as the default.
+    if [ -n "$($DOCKER inspect -f '{{.Id}}' "$LITE_NAME" 2>/dev/null || true)" ] || [ -d "$LITE_HOME/manager" ]; then
+        set_up=true
+    fi
 fi
 media_given="$(absolute "${MEDIAGG_MEDIA:-}")"
 mount="$(absolute "${MEDIAGG_MOUNT:-${MEDIAGG_LITE_READS:-}}")"
-if [ -z "$mount" ] && [ -n "$mount_before" ]; then
-    # Never reused without asking, where a terminal can answer.
+edition_title="Mediagg Server"
+if [ "$EDITION" = lite ]; then edition_title="Mediagg Server Lite"; fi
+if [ "$set_up" = true ]; then
+    say "Found $edition_title on this computer: updating it, with its settings and folders as they are."
+fi
+if [ -n "$mount" ]; then
+    : # given, on purpose: a first install's answer, or a change on a run again
+elif [ "$set_up" = true ]; then
+    # A run again: the one before, unasked; none before, none now.
     mount="$mount_before"
-    if can_ask && ! ask_yes "Your mount location before was $mount_before. Use it again?"; then
-        printf '\n' 2>/dev/null >/dev/tty || true
-        mount="$(absolute "$(pick_mount "$mount_before")")"
-        if [ -z "$mount" ]; then mount="$mount_before"; fi
-        printf '  → %s\n\n' "$mount"
+    if [ -n "$mount" ]; then
+        say "Mediagg Mount Location: $mount, as before."
+    else
+        say "Mediagg Mount Location: none, as before. To give it one, run the install command with MEDIAGG_MOUNT=/path/to/folder."
     fi
-elif [ -z "$mount" ] && { [ "$set_up" = false ] || can_ask; }; then
+else
     # The default: a folder given for new files, else on a Mac ~/Movies, where macOS keeps films — not the whole
     # home folder, whose Desktop and Documents macOS would ask about — else the home folder.
     mount_default="$HOME"
     if [ "$OS" = macos ] && [ -d "$HOME/Movies" ]; then mount_default="$HOME/Movies"; fi
     if [ -n "$media_given" ]; then mount_default="$media_given"; fi
+    if [ -n "$mount_before" ] && [ -d "$mount_before" ]; then mount_default="$mount_before"; fi
     mount="$(absolute "$(pick_mount "$mount_default")")"
     if [ -z "$mount" ]; then mount="$mount_default"; fi
     printf '  → %s\n\n' "$mount"
@@ -2015,6 +2058,8 @@ fi
 if [ -n "$mount" ] && [ ! -d "$mount" ]; then
     if [ -n "$media_given" ] && [ "$mount" = "$media_given" ]; then
         : # a new folder for new files, made below
+    elif [ "$set_up" = true ] && [ "$mount" = "$mount_before" ] && [ -z "${MEDIAGG_MOUNT:-${MEDIAGG_LITE_READS:-}}" ]; then
+        fail "$mount, the Mediagg Mount Location, is not there. If it is on a drive, plug the drive in, then run this again."
     else
         fail "$mount is not a folder. Choose a drive or folder that is there."
     fi
@@ -2293,6 +2338,51 @@ manager_port() {
 "facts_$OS"
 addresses="$(printf '%s\n' $addresses | awk '!seen[$0]++' | grep -E '^(192\.168|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | paste -sd, - || true)"
 
+# ---------------------------------------------------------------- installing, or updating
+# The version an image or a container says it is: its org.opencontainers.image.version label, which CI sets
+# (.github/workflows/build.yml); empty for an image built on this computer (`:dev`), which is then not named.
+label_version() { # container|image NAME
+    v="$($DOCKER "$1" inspect -f '{{index .Config.Labels "org.opencontainers.image.version"}}' "$2" 2>/dev/null || true)"
+    case "$v" in "<no value>") v="" ;; esac
+    printf '%s' "$v"
+}
+# A first install says "Installing Mediagg Server Lite…". A run again over a server set up here says
+# "Updating Mediagg Server Lite 0.22.1…" and, once the image is pulled (install_result), what it did: updated it
+# from one version to another, or found it up to date — and made its container again all the same, on its
+# settings as they are, which is what a run again is for.
+install_step() { # title container
+    before_version=""
+    before_image=""
+    if [ "$set_up" = true ]; then
+        before_version="$(label_version container "$2")"
+        before_image="$($DOCKER container inspect -f '{{.Image}}' "$2" 2>/dev/null || true)"
+        step "Updating ${1}${before_version:+ $before_version}…" "Updated ${1}"
+    else
+        step "Installing ${1}…" "Installed ${1}"
+    fi
+}
+install_result() { # title
+    after_version="$(label_version image "$IMAGE")"
+    after_image="$($DOCKER image inspect -f '{{.Id}}' "$IMAGE" 2>/dev/null || true)"
+    if [ "$set_up" = false ]; then
+        result="Installed ${1}${after_version:+ $after_version}"
+    elif [ -n "$before_image" ] && [ "$before_image" = "$after_image" ]; then
+        result="${1}${after_version:+ $after_version} is up to date; restarted on its settings"
+    elif [ -n "$before_version" ] && [ -n "$after_version" ] && [ "$before_version" != "$after_version" ]; then
+        result="Updated ${1} ${before_version} → ${after_version}"
+    elif [ -n "$after_version" ]; then
+        result="Updated ${1} to ${after_version}"
+    else
+        result="Updated ${1}"
+    fi
+    step_ready="$result"
+}
+# The step's end: on a terminal its line says the result; anywhere else, "done" and then the result.
+install_done() {
+    step_done
+    if [ "$fancy" = false ]; then say_line "$result."; fi
+}
+
 # The page is up: wait for it, then print its link — a one-time setup link while it is unclaimed — and open it.
 started() {
     i=0
@@ -2427,19 +2517,25 @@ install_lite() {
     if [ "$dry_run" = true ]; then
         show "docker run" "$@"
         if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server Lite" "$port"; fi
+        lite_update_helper
         announce_dry "$port"
         return 0
     fi
 
     mkdir -p "$media" 2>/dev/null || fail "Cannot create $media. Choose a folder you can write to."
     mkdir -p "$LITE_HOME" 2>/dev/null || fail "Cannot create $LITE_HOME. Set MEDIAGG_LITE_HOME to a folder you can write to."
-    step "Installing Mediagg Server Lite…" "Installed Mediagg Server Lite"
+    install_step "Mediagg Server Lite" "$LITE_NAME"
     if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
         $DOCKER pull --quiet "$IMAGE" >/dev/null || fail "Mediagg Server Lite could not be downloaded. Check this computer is online, then run this again."
     fi
+    install_result "Mediagg Server Lite"
+    # The folder the page and the update helper share (lite_update_helper): made by the user, before the container.
+    mkdir -p "$LITE_HOME/update" 2>/dev/null || true
     $DOCKER rm -f "$LITE_NAME" >/dev/null 2>&1 || true
     $DOCKER run "$@" >/dev/null || fail "Mediagg Server Lite did not start. See: $DOCKER logs $LITE_NAME"
-    step_done
+    install_done
+    # The version now, for the update helper's status.
+    printf '%s\n' "$after_version" >"$LITE_HOME/update/version" 2>/dev/null || true
     if [ "$OS" = macos ]; then
         lite_login_item_macos
         shortcut_macos "Mediagg Server Lite" "$port"
@@ -2451,6 +2547,9 @@ install_lite() {
     printf '%s\n' "$lite_films" "$lite_series" "$lite_music" | grep . | while IFS= read -r folder; do record existing "$folder"; done
     if [ -n "$mount" ]; then record_only mount-lite "$mount"; fi
     printf '%s\n' "$lite_previous" | sed -n 's#^[^=]*=##p' | while IFS= read -r folder; do record existing "$folder"; done
+    lite_update_helper
+    # Updated by hand after a failed update from the page: the failure is no longer the news.
+    if [ -z "${MEDIAGG_LITE_UPDATE_RUN:-}" ] && grep -q '^state=failed' "$LITE_HOME/update/status" 2>/dev/null; then rm -f "$LITE_HOME/update/status"; fi
 
     page_on_network="$headless"
     title="Mediagg Server Lite"
@@ -2490,6 +2589,139 @@ PLIST
     launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null || true
     record launchagent app.mediagg.lite
 }
+# ---------------------------------------------------------------- Lite's Update button
+# Lite has no Docker socket (no root on the computer), so it cannot replace its own container as the full
+# edition does. A helper on the computer does it for the page, as the user, no sudo:
+#   macOS: the LaunchAgent app.mediagg.lite.update, started when the request file appears (WatchPaths), and
+#          every minute besides, in case a change made through the engine's shared folder is not seen;
+#   Linux: a crontab line, every minute, marked "# mediagg-lite-update" — cron is on every Raspberry Pi OS and
+#          needs no sign-in, unlike a systemd user unit on a headless computer (lingering needs sudo).
+# Both run ~/.mediagg/lite-update.sh, which does nothing until the page writes $LITE_HOME/update/request
+# (/data/update/request in the container — a folder the user makes, as on Linux the container is root's).
+# Then it removes the request, downloads the installer (MEDIAGG_INSTALLER_URL as installed, else
+# mediagg.app's) and runs it for Lite with no terminal, its output in update/log and how it went in
+# update/status — state=running, then done with version=, or failed with reason=. One at a time (update/lock).
+# update/helper tells the page the helper is there; without it the page shows the install command. All of
+# it is recorded in ~/.mediagg/installed and removed by --uninstall; a run again writes it again.
+LITE_UPDATE_SCRIPT="$HOME/.mediagg/lite-update.sh"
+LITE_UPDATE_AGENT="app.mediagg.lite.update"
+LITE_UPDATE_CRON="# mediagg-lite-update"
+INSTALLER_URL="${MEDIAGG_INSTALLER_URL:-https://mediagg.app/install.sh}"
+# What this run was given that the helper's runs need too: the image and the folders, the Docker it used.
+lite_update_env() {
+    for var in MEDIAGG_IMAGE MEDIAGG_NO_PULL MEDIAGG_LITE_HOME MEDIAGG_LITE_NAME MEDIAGG_ENGINE_HOME MEDIAGG_ENGINE DOCKER_HOST; do
+        eval "value=\${$var:-}"
+        if [ -n "$value" ]; then printf 'export %s=%s\n' "$var" "$(quoted "$value")"; fi
+    done
+}
+lite_update_script() {
+    cat <<HEAD
+#!/bin/sh
+# Mediagg Server Lite's update from its page, set up by install.sh (see "Lite's Update button" there).
+# Started by the LaunchAgent $LITE_UPDATE_AGENT on a Mac, by a crontab line every minute on Linux.
+dir=$(quoted "$LITE_HOME/update")
+url=$(quoted "$INSTALLER_URL")
+export PATH=/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+export MEDIAGG_NO_OPEN=1 MEDIAGG_INSTALLER_URL="\$url" MEDIAGG_LITE_UPDATE_RUN=1
+$(lite_update_env)
+HEAD
+    cat <<'BODY'
+[ -f "$dir/request" ] || exit 0
+# One at a time: a lock, taken over from a run whose process is gone.
+if ! mkdir "$dir/lock" 2>/dev/null; then
+    pid="$(cat "$dir/lock/pid" 2>/dev/null || true)"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then exit 0; fi
+    rm -rf "$dir/lock"
+    mkdir "$dir/lock" 2>/dev/null || exit 0
+fi
+echo $$ >"$dir/lock/pid"
+trap 'rm -rf "$dir/lock" "$dir/install.sh"' EXIT
+rm -f "$dir/request"
+status() { printf '%s\n' "$@" "at=$(date +%s)" >"$dir/status.new" && mv -f "$dir/status.new" "$dir/status"; }
+status state=running
+esc="$(printf '\033')"
+if ! curl -fsSL "$url" -o "$dir/install.sh" >"$dir/log" 2>&1; then
+    status state=failed "reason=The installer could not be downloaded from $url."
+    exit 0
+fi
+rm -f "$dir/version"
+if sh "$dir/install.sh" --lite >>"$dir/log" 2>&1 </dev/null; then
+    status state=done "version=$(cat "$dir/version" 2>/dev/null || true)"
+else
+    status state=failed "reason=$(sed "s/$esc\[[0-9;?]*[A-Za-z]//g" "$dir/log" | grep . | tail -1)"
+fi
+BODY
+}
+lite_update_helper() {
+    marker="$LITE_HOME/update/helper"
+    if [ "$OS" = macos ]; then
+        how="the LaunchAgent $LITE_UPDATE_AGENT ($HOME/Library/LaunchAgents/$LITE_UPDATE_AGENT.plist)"
+    else
+        how="a crontab line every minute ($LITE_UPDATE_CRON)"
+    fi
+    if [ "$dry_run" = true ]; then
+        say "Would set up Mediagg Server Lite's update from its page: $LITE_UPDATE_SCRIPT, run by $how when the page asks in $LITE_HOME/update."
+        return 0
+    fi
+    if [ "$OS" = linux ] && ! command -v crontab >/dev/null 2>&1; then
+        rm -f "$marker"
+        say "There is no crontab on this computer, so Mediagg Server Lite's page shows the install command to update it, not an Update button."
+        return 0
+    fi
+    mkdir -p "$(dirname "$LITE_UPDATE_SCRIPT")" "$LITE_HOME/update"
+    # Written whole and moved in: a helper running this installer is reading the one before.
+    lite_update_script >"$LITE_UPDATE_SCRIPT.new" && chmod +x "$LITE_UPDATE_SCRIPT.new" && mv -f "$LITE_UPDATE_SCRIPT.new" "$LITE_UPDATE_SCRIPT"
+    record lite-update-script "$LITE_UPDATE_SCRIPT"
+    if [ "$OS" = macos ]; then
+        agent="$HOME/Library/LaunchAgents/$LITE_UPDATE_AGENT.plist"
+        mkdir -p "$HOME/Library/LaunchAgents"
+        background_app "$HOME/.mediagg" "Mediagg Lite Update" "$LITE_UPDATE_AGENT" /bin/sh "$LITE_UPDATE_SCRIPT"
+        cat >"$agent.new" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>$LITE_UPDATE_AGENT</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$(xml_escape "$(background_app_program "$HOME/.mediagg" "Mediagg Lite Update")")</string>
+    </array>
+$(background_app_plist_keys "$LITE_UPDATE_AGENT")
+    <key>WatchPaths</key>
+    <array>
+        <string>$(xml_escape "$LITE_HOME/update/request")</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>60</integer>
+    <key>AbandonProcessGroup</key>
+    <true/>
+</dict>
+</plist>
+PLIST
+        # Loaded again only when it changed, and never from the helper's own run: unloading the agent would end it.
+        if ! cmp -s "$agent.new" "$agent" || ! launchctl print "gui/$(id -u)/$LITE_UPDATE_AGENT" >/dev/null 2>&1; then
+            mv -f "$agent.new" "$agent"
+            if [ -z "${MEDIAGG_LITE_UPDATE_RUN:-}" ]; then
+                launchctl bootout "gui/$(id -u)" "$agent" 2>/dev/null || true
+                launchctl bootstrap "gui/$(id -u)" "$agent" 2>/dev/null || true
+            fi
+        else
+            rm -f "$agent.new"
+        fi
+        record launchagent "$LITE_UPDATE_AGENT"
+        printf 'launchagent %s\n' "$LITE_UPDATE_AGENT" >"$marker"
+    else
+        line="* * * * * $(quoted "$LITE_UPDATE_SCRIPT") $LITE_UPDATE_CRON"
+        current="$(crontab -l 2>/dev/null || true)"
+        if [ "$(printf '%s\n' "$current" | grep -F "$LITE_UPDATE_CRON" || true)" != "$line" ]; then
+            { printf '%s\n' "$current" | grep -vF "$LITE_UPDATE_CRON" | grep . || true; printf '%s\n' "$line"; } | crontab - ||
+                { rm -f "$marker"; say "The crontab line for Mediagg Server Lite's update could not be added: its page shows the install command instead."; return 0; }
+        fi
+        record crontab mediagg-lite-update
+        printf 'crontab\n' >"$marker"
+    fi
+}
 if [ "$EDITION" = lite ]; then
     install_lite
     exit 0
@@ -2497,12 +2729,13 @@ fi
 
 # ---------------------------------------------------------------- the manager
 if [ "$dry_run" = false ]; then
-    step "Installing Mediagg Server…" "Installed Mediagg Server"
+    install_step "Mediagg Server" "$NAME"
     mkdir -p "$STACK_HOME/manager"
     $DOCKER network inspect "$NETWORK" >/dev/null 2>&1 || $DOCKER network create "$NETWORK" >/dev/null
     if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
         $DOCKER pull --quiet "$IMAGE" >/dev/null || fail "Mediagg Server could not be downloaded. Check this computer is online, then run this again."
     fi
+    install_result "Mediagg Server"
 fi
 
 # A token only while the stack is unclaimed; afterwards the page asks for the login instead.
@@ -2595,7 +2828,7 @@ if [ "$dry_run" = true ]; then
 fi
 $DOCKER rm -f "$NAME" >/dev/null 2>&1 || true
 $DOCKER run "$@" >/dev/null || fail "Mediagg Server did not start. See: $DOCKER logs $NAME"
-step_done
+install_done
 if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server" "$port"; fi
 # For --uninstall: the stack's folder, its media folder, and Mediagg's engine when it runs on it.
 record home "$STACK_HOME"
