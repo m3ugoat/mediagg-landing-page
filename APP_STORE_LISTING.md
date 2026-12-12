@@ -8,7 +8,8 @@ pairing and Hearr off; mediagg-kmp `gradle.properties`).
 Not on the iPhone, so not here: SMB shares, Chromecast and DLNA, accent colours from the wallpaper,
 reading the device's whole music library (the iPhone plays a folder you pick, and what is opened with
 Mediagg), sharing to Mediagg from another app's share sheet, Android TV, and supporting development
-(tips, badge, icons: hidden on iOS since 2026-10-30). Add Apple TV when it ships on this record.
+(tips, badge, icons: hidden on iOS since 2026-10-30). Apple TV is on this record since 1.0.7 (released
+2026-12-07, from mediagg-kmp `9ca0d590c`); what the text below claims for it must be in that build.
 
 ## Promotional text
 
