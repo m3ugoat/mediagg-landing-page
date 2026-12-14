@@ -11,15 +11,18 @@ reproducible — and the app fills in some of them for you.
 ## Report an issue
 
 In Settings, under `Diagnostics`, `Report an issue` is
-**`On GitHub, with this device's details filled in`**. It opens a new issue on GitHub in your
-browser, already laid out with three headings to answer — `What happened`,
+**`By email, with this device's details filled in`**. It opens an email to m3ugoat@gmail.com in
+your mail app, already laid out with three headings to answer — `What happened`,
 `What you expected to happen` and `Steps to reproduce` — and, below a line, which build of Mediagg
 this is and what it is running on. If the app has crashed, the most recent crash is named there too,
-with when it happened.
+with when it happened. No account is needed anywhere.
 
-**Nothing is sent until you send it.** The issue is a page in your browser; you read it, write the
-rest, and submit it yourself — GitHub asks you to be signed in. Edit or delete anything in it first
-if you would rather not share it.
+On a TV, `Report an issue` shows a code instead: point your phone's camera at it, and the same email
+opens on your phone, with the TV's details in it.
+
+**Nothing is sent until you send it.** The email is a draft in your mail app; you read it, write the
+rest, and send it yourself. Edit or delete anything in it first if you would rather not share it.
+Only Mediagg reads it.
 
 ## Crash logs
 
