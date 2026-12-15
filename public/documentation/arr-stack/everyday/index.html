@@ -105,7 +105,7 @@
 <p>After a restart every service starts again by itself — on a Mac once you sign in, when Docker Desktop starts; on Linux with the computer, before anyone signs in. On a Mac, <strong><code>Start with this Mac</code></strong>, under <code>Settings</code>, turns that off: Docker Desktop is then no longer opened for it when you sign in.</p>
 <h2 id="change-the-password">Change the password</h2>
 <p><code>Change password</code>, under <code>Settings</code>, changes it for the dashboard and every service at once. Paired devices pick it up by themselves.</p>
-<p>Forgotten it? It is in <code>MediaggStack/manager/state.json</code> in your home folder, which only your account can read. That file also holds every service's API key.</p>
+<p>Forgotten it? It is in your server's settings folder, which only your account can read, with every service's API key: <code>.mediagg/server/secrets.json</code> in your home folder for a server installed from 0.26, <code>MediaggStack/manager/state.json</code> for one installed before. <code>Settings</code> shows the whole path.</p>
 <h2 id="watching-away-from-home">Watching away from home</h2>
 <p>Not yet. The server is reachable on your home network only; remote access is planned.</p>
 <div class="pnav"><a class="pn prev" href="/documentation/arr-stack/films-you-already-have"><b>Previous</b>Films and series you already have</a><a class="pn next" href="/documentation/arr-stack/problems"><b>Next</b>Problems and removing it</a></div>
