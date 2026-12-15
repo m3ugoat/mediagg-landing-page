@@ -6,11 +6,14 @@ icon: computer
 order: 45
 ---
 
-**Mediagg Server** turns a Mac or a Linux computer — a Raspberry Pi, a mini PC, a NAS — into a home media server. One command installs it, three questions
-in your browser set it up, and one code hands the whole thing to Mediagg on your devices.
+**Mediagg Server** turns a Mac or a Linux computer — a Raspberry Pi, a mini PC, a NAS — into a home media server. One command installs it, a few questions
+in your browser set it up, and one code hands the whole thing to Mediagg on your devices. It comes in two editions:
 
-It installs a handful of programs — the ones you choose — sets each one up and connects them to each
-other, the part that usually means a dozen web pages and keys copied from one to another:
+- **Mediagg Server Lite**, the one the installer recommends: one container that finds, downloads and
+  plays films, series and music in Mediagg, with nothing else to install.
+- **Mediagg Server**, the full edition: it installs a handful of programs — the ones you choose — sets
+  each one up and connects them to each other, the part that usually means a dozen web pages and keys
+  copied from one to another:
 
 | Service | What it does |
 |---|---|
@@ -32,17 +35,16 @@ it is mixed into your system, and all of it can be removed again in one go.
 
 ## What you need
 
-- **A Mac**, Apple silicon or Intel, on a macOS release Docker Desktop supports — the current one and
-  the two before it. The installer adds Docker Desktop if it is not there.
+- **A Mac**, Apple silicon or Intel. The installer sets up Mediagg's engine — a small Linux VM made with
+  Apple's own virtualisation — so nothing else is needed. Docker Desktop works too, if you prefer it.
 - **Or a 64-bit Linux computer** — Debian, Ubuntu, Raspberry Pi OS (64-bit), Fedora and the like, on
   Intel/AMD or ARM. A Raspberry Pi 4 or 5 with 4 GB or more is enough. The installer adds Docker if it
   is not there.
-- **Space.** About 1.4 GB to download and 4 GB on disk for every service, plus your films and series.
-  An external drive is fine.
+- **Space.** For Mediagg Server, about 1.4 GB to download and 4 GB on disk for every service; Mediagg
+  Server Lite needs less. Plus your films and series — an external drive is fine.
 - **Your device on the same network** as the computer.
 
-Everything in the stack is free and open source, and so is Docker on Linux. Docker Desktop, on a Mac, is free for personal use, education
-and small businesses.
+Everything Mediagg Server installs is free to use, and all of it but Plex and Emby is open source, as are Docker on Linux and Mediagg's
+engine. Docker Desktop, if you choose it on a Mac, is free for personal use, education and small businesses.
 
-> **Windows is on the way.** For now the stack installs on macOS and Linux. Mediagg itself connects
-> to a stack from Android and iOS.
+> **Windows is on the way.** For now Mediagg Server installs on macOS and Linux.

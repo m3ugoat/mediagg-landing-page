@@ -105,11 +105,9 @@ have changes. Whatever an older version did not set up is put right as the new o
 need to repair. If the new version runs newer, tested versions of the services, an `Updates for` card
 follows, naming them, with `Update services`. Each restarts, and its settings stay.
 
-Mediagg Server Lite says so on its page too — `Mediagg Server Lite 0.24.0 is out` — with an
-`Update to 0.24.0` button. Updating restarts Mediagg Server Lite, which is back in a minute; nothing
-you have changes. If an update fails, the card says why. The button is there once Mediagg Server Lite
-has been installed or updated with the install command from 0.23.1 on; before that, the card shows the
-install command to run again.
+Mediagg Server Lite says so on its page too — `Mediagg Server Lite 0.26.0 is out` — with an
+`Update to 0.26.0` button. Updating restarts Mediagg Server Lite, which is back in a minute; nothing
+you have changes. If an update fails, the card says why.
 
 It looks for a new version by itself every six hours; `Check for updates`, under `Settings`, looks
 now. Running the install command again does the same as updating.
@@ -125,9 +123,9 @@ may sleep it anyway.
 
 A computer that never sleeps, like most home servers, does not need it.
 
-After a restart every service starts again by itself — on a Mac once you sign in, when Docker Desktop
-starts; on Linux with the computer, before anyone signs in. On a Mac, **`Start with this Mac`**,
-under `Settings`, turns that off: Docker Desktop is then no longer opened for it when you sign in.
+After a restart every service starts again by itself — on a Mac once you sign in, when Mediagg's engine
+(or Docker Desktop) starts; on Linux with the computer, before anyone signs in. On a Mac, Mediagg
+Server's **`Start with this Mac`**, under `Settings`, turns that off.
 
 ## Change the password
 
@@ -135,8 +133,8 @@ under `Settings`, turns that off: Docker Desktop is then no longer opened for it
 devices pick it up by themselves.
 
 Forgotten it? It is in your server's settings folder, which only your account can read, with every
-service's API key: `.mediagg/server/secrets.json` in your home folder for a server installed from 0.26,
-`MediaggStack/manager/state.json` for one installed before. `Settings` shows the whole path.
+service's API key: `.mediagg/server/secrets.json` in your home folder (`.mediagg/server-lite/secrets.json`
+for Mediagg Server Lite). `Settings` shows the whole path.
 
 ## Watching away from home
 

@@ -6,7 +6,8 @@ order: 20
 
 The setup link opens the first of the questions, one to a screen. The dots at the top count them —
 `01 WHERE`, `02 WHAT`, `03 ACCOUNT` — and the first is already answered: it is the folder you chose
-when you installed.
+when you installed. Mediagg Server Lite has no services to choose, so it asks no `WHAT`: its dots are
+`01 WHERE`, `02 ACCOUNT`, and it goes straight to [One account for everything](#one-account-for-everything).
 
 ## What do you want to watch and hear?
 
@@ -57,9 +58,10 @@ Press `Set up my server`.
 
 ## Where it all goes
 
-Inside the folder you chose, the server makes a folder for each kind — `movies`, `tv`, `music`,
-`audiobooks`, `podcasts` — and `downloads`. A name already taken is never reused: if `music` is there,
-it makes `music-2`. New films, episodes and albums go into these.
+In its own folder — `MediaggServer` or `MediaggServerLite`, see
+[Where everything goes](/documentation/arr-stack/install#where-everything-goes) — the server keeps a
+folder for each kind: `Films`, `Series`, `Music`, `Audiobooks` and `Podcasts`, and `Downloading` for
+downloads under way. New films, episodes and albums go into these.
 
 Films, series or music you already have are added once it is set up, under `Media folders` — see
 [Films and series you already have](/documentation/arr-stack/films-you-already-have).
@@ -87,6 +89,14 @@ download, so none are added for you. Until there is one, the dashboard's `Indexe
 Open `Indexers` and press `Add indexers`: Prowlarr opens on its Indexers page — press **Add Indexer**.
 Prowlarr passes each one to Sonarr, Radarr and Lidarr by itself. Some indexers check for a browser
 first; FlareSolverr gets Prowlarr past them, and is already connected.
+
+**Mediagg Server Lite has no Prowlarr.** `Indexers`, on its page, lists the sites it can search, each
+`Off` until you turn it on, and takes a Torznab address for your own Jackett or Prowlarr. Until one is
+on, nothing is looked for or downloaded.
+
+Both editions say: `Mediagg does not provide, host or recommend any content or source. You choose the
+sources you turn on, and you are responsible for what you download and for having the right to it
+where you live.`
 
 ## Plex: one claim
 
