@@ -40,7 +40,8 @@ curl -fsSL https://mediagg.app/install.sh | sh -s -- --full
    minute; after that it starts by itself when you sign in. It uses only the memory and disk it needs.
 3. **You choose the drive or folder the server may use** — the one your media is in, or a new one for
    it. The ordinary macOS folder picker opens. The server will only ever see this folder and its own —
-   not your Desktop, Documents, Dropbox or anything else.
+   not your Desktop, Documents, Dropbox or anything else. Your whole home folder, or the whole Mac,
+   cannot be chosen. For Mediagg Server Lite a folder is optional: `Cancel` means none.
 4. **Terminal prints a link** — `Open this link to finish setting it up` — and opens it in your
    browser. The server is also added to your Applications folder, so Spotlight finds it next time.
 
@@ -58,8 +59,9 @@ page, under **Engine**, explains the engine in full.
 
 1. **You choose the drive or folder the server may use** — the one your media is in, or a new one for
    it. On a desktop a folder picker opens; otherwise the terminal asks, **Tab completes the path** as
-   at any prompt, and Enter takes the default shown in brackets. For an external drive,
-   give its folder under `/media` or `/mnt` — and keep it mounted there.
+   at any prompt, and Enter takes the default shown in brackets — `[none]` for Mediagg Server Lite.
+   Your whole home folder, or `/`, cannot be chosen. For an external drive, give its folder under
+   `/media` or `/mnt` — and keep it mounted there.
 2. **Docker is installed, if it is not already**, with Docker's own install script, and set to start
    with the computer — so the server is back after a restart even with nobody signed in.
 3. **Mediagg Server is downloaded and started**, and a link is printed.
@@ -75,7 +77,7 @@ Your Linux computer needs to be 64-bit. On a Raspberry Pi that is the 64-bit Ras
 
 ## Where everything goes
 
-From Mediagg Server 0.26, a new install keeps:
+Each edition keeps:
 
 - **Your films, series and music** in a folder named after the server, in the drive or folder you
   picked — `MediaggServer` or `MediaggServerLite` — or in your home folder if you picked none. Inside it:
@@ -89,9 +91,6 @@ With both on one computer, each downloads only into its own folder, and the one 
 the first one's films, series and music under `Found in your mount location`, so nothing is downloaded
 twice.
 
-A server installed before 0.26 keeps its folders as they are — `MediaggStack` or `MediaggLite` in your
-home folder, and its media where it was — when you update it or run the command again.
-
 ## The setup link
 
 The link holds a one-time code, so only the person who ran the command can set the server up. If it
@@ -103,5 +102,5 @@ Next: [Setting it up](/documentation/arr-stack/set-up).
 
 The same command updates the server when a new version is out, and repairs an install that went wrong.
 It asks nothing: it keeps the edition, your folder, your password and everything you have set up. It
-says what it did — `Updated Mediagg Server Lite 0.23.0 → 0.23.1`, or that the version you have is up
+says what it did — `Updated Mediagg Server Lite 0.25.0 → 0.26.0`, or that the version you have is up
 to date — and prints `Its dashboard:` with the dashboard's address.

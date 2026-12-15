@@ -48,13 +48,13 @@ Your devices never need the dashboard — the code does it.
 `Uninstall, keep settings` or `Uninstall and delete settings`. A switch in your library does the same
 for what it turned on.
 
-**Everything:** one command removes Mediagg Server or Mediagg Server Lite, whichever is on the
-computer, with everything it added. `Settings` › `Remove this server` shows it to copy:
+**Everything:** one command removes Mediagg Server and Mediagg Server Lite, whichever are on the
+computer, with everything they added. `Settings` › `Remove this server` shows it to copy:
 
 ```
 curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall
 ```
 
 It asks once whether to delete your films, series and music too; No keeps them. Folders you added
-are never deleted. On a Mac, Mediagg Server's menu has `Uninstall Mediagg Server…`, which runs the
-same. Docker stays installed: on a Mac remove Docker Desktop from Applications if nothing else uses it.
+are never deleted. On a Mac, Mediagg's engine goes too. Docker stays installed: on a Mac, remove
+Docker Desktop from Applications if you used it and nothing else does.
