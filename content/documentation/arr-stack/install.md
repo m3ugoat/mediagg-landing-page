@@ -75,11 +75,22 @@ Your Linux computer needs to be 64-bit. On a Raspberry Pi that is the 64-bit Ras
 
 ## Where everything goes
 
-The last lines say:
+From Mediagg Server 0.26, a new install keeps:
 
-- `Your films and series go in:` the folder you picked.
-- `Your password and every service's API key are kept in:` a file in `MediaggStack` in your home
-  folder, readable only by your account.
+- **Your films, series and music** in a folder named after the server, in the drive or folder you
+  picked — `MediaggServer` or `MediaggServerLite` — or in your home folder if you picked none. Inside it:
+  `Films`, `Series`, `Music`, `Audiobooks`, `Podcasts` and `Downloading`. The installer says where:
+  `Mediagg saves new films, series and music in …`
+- **Its settings, and apart from them its passwords and keys**, in a hidden folder in your home folder:
+  `.mediagg/server` for Mediagg Server, `.mediagg/server-lite` for Mediagg Server Lite. Only your account
+  can open it; the passwords are in `secrets.json` there. `Settings` shows the whole path.
+
+With both on one computer, each downloads only into its own folder, and the one installed second shows
+the first one's films, series and music under `Found in your mount location`, so nothing is downloaded
+twice.
+
+A server installed before 0.26 keeps its folders as they are — `MediaggStack` or `MediaggLite` in your
+home folder, and its media where it was — when you update it or run the command again.
 
 ## The setup link
 
