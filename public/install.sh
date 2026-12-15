@@ -21,9 +21,9 @@
 # for that one and asks nothing (both set up: Mediagg Server Lite).
 #
 # Running it again is the update, and safe: it says what it found ("Updating Mediagg Server Lite 0.22.1…"),
-# asks nothing — the mount location before is kept (one that is / or the home folder is dropped), and none
-# before stays none — restarts the server on the newest version and keeps everything. For Mediagg Server Lite
-# it also sets up the helper behind its page's Update button (Lite's Update button, below). Names on disk —
+# asks nothing — the mount location before is kept, whatever it is, and none before stays none — restarts the
+# server on the newest version and keeps everything. For Mediagg Server Lite it also sets up the helper behind
+# its page's Update button (Lite's Update button, below). Names on disk —
 # the Mediagg Lite/ folder, the Mediagg Lite helper apps, LITE_HOME, the container and image names — stay
 # as they are until 0.26.
 # macOS and Linux; Windows follows. What differs between them is in the functions below, named by
@@ -1884,8 +1884,8 @@ fi
 # it on a run again. Asked only on a first install: a run again — the update — asks nothing and keeps the one
 # before; with none on record (a Lite set up before 0.23.0, which asked none), it mounts none, and the server
 # keeps exactly the access it had. Finder's or the desktop's folder picker where there is one, else typed,
-# Enter taking [default]. Never the whole computer (/) or the home folder (mount_refused): asked again, refused
-# when given, and dropped on an update.
+# Enter taking [default]. When one is chosen — a first install, or MEDIAGG_MOUNT — never the whole computer (/)
+# or the home folder (mount_refused): asked again, or refused when given. One on record is kept as it is.
 MOUNT_QUESTION="Choose Mediagg Mount Location. Mediagg can only access this location."
 pick_mount() { # suggestion (where the picker opens), default (what Enter means when typed; empty: none)
     if [ "$OS" = macos ] && [ -z "${SSH_CONNECTION:-}" ] && command -v osascript >/dev/null 2>&1; then
@@ -2075,31 +2075,16 @@ if [ "$EDITION" = lite ]; then edition_title="Mediagg Server Lite"; fi
 if [ "$set_up" = true ]; then
     say "Found $edition_title on this computer: updating it, with its settings and folders as they are."
 fi
-mount_dropped=false
 if [ -n "$mount" ]; then
-    # Given, on purpose: a first install's answer, or a change on a run again.
+    # Given, on purpose: a first install's answer, or a change on a run again — chosen now, so never / or the
+    # home folder.
     if why="$(mount_refused "$mount")"; then
         fail "MEDIAGG_MOUNT=$mount is $why, which Mediagg does not use as its mount location. Give a drive, or a folder such as MEDIAGG_MOUNT=$HOME/Movies."
     fi
 elif [ "$set_up" = true ]; then
-    # A run again: the one before, unasked; none before, none now.
+    # A run again: the one before, unasked and unchanged, whatever it is; none before, none now.
     mount="$mount_before"
-    if [ -n "$mount" ] && why="$(mount_refused "$mount")"; then
-        # One from before 0.25.1, the whole computer or home folder: none now, unasked — the update runs
-        # unattended (Mediagg Server Lite's Update button). Mediagg's own folder is a mount of its own and stays.
-        # Folders added on Media folders from inside it are read through it (on Mediagg Server Lite, below
-        # /data/library/place): with any, it is kept, and said, rather than lose them.
-        place_prefix="$mount"
-        if [ "$EDITION" = lite ]; then place_prefix="/data/library/place"; fi
-        held="$(existing_in "$state" | P="$place_prefix/" awk 'index($0 "/", ENVIRON["P"]) == 1 { n++ } END { print n + 0 }')"
-        if [ "$held" -gt 0 ]; then
-            say "Mediagg Mount Location: $mount, as before, though it is $why: $(plural "$held" "folder added on Media folders is" "folders added on Media folders are") read from it. To choose a drive or a folder instead, run the install command with MEDIAGG_MOUNT=/path/to/folder."
-        else
-            say "Mediagg Mount Location: none. $mount is $why, which Mediagg no longer uses as its mount location. To choose one, run the install command with MEDIAGG_MOUNT=/path/to/folder."
-            mount=""
-            mount_dropped=true
-        fi
-    elif [ -n "$mount" ]; then
+    if [ -n "$mount" ]; then
         say "Mediagg Mount Location: $mount, as before."
     else
         say "Mediagg Mount Location: none, as before. To give it one, run the install command with MEDIAGG_MOUNT=/path/to/folder."
@@ -2531,15 +2516,14 @@ default_server_name() {
     fi
     printf '%s%s' "$name_base" "$name_suffix"
 }
-# The name a server here was given ([1], its container), or its new one: the one before stays, unless it is
-# still the installer's default before 0.25.1 ([2]: the computer's alone, or with " Lite" after it), which
-# becomes default_server_name. HOST_COMPUTER beside it tells the manager the name was decided here (ServerName).
-server_name() { # container, old default, product
+# The name a server here was given ([1], its container), kept exactly as it is, whatever it is; a new install
+# has default_server_name ([2], the product). HOST_COMPUTER beside it gives the manager the computer's own name.
+server_name() { # container, product
     name_before="$($DOCKER inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null | sed -n 's/^HOST_NAME=//p' | head -1 || true)"
-    if [ -z "$name_before" ] || [ "$name_before" = "$2" ]; then default_server_name "$computer" "$3"; else printf '%s' "$name_before"; fi
+    if [ -z "$name_before" ]; then default_server_name "$computer" "$2"; else printf '%s' "$name_before"; fi
 }
 install_lite() {
-    lite_name="$(server_name "$LITE_NAME" "$computer Lite" "Mediagg Server Lite")"
+    lite_name="$(server_name "$LITE_NAME" "Mediagg Server Lite")"
     # The folders it read before stay, unless given anew.
     mounts="$($DOCKER inspect -f '{{range .Mounts}}{{.Destination}}={{.Source}}{{"\n"}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
     if [ -z "$lite_films" ]; then lite_films="$(printf '%s\n' "$mounts" | sed -n 's#^/data/library/films=##p')"; fi
@@ -2634,9 +2618,6 @@ install_lite() {
     # The folder the page and the update helper share (lite_update_helper): made by the user, before the container.
     mkdir -p "$LITE_HOME/update" 2>/dev/null || true
     $DOCKER rm -f "$LITE_NAME" >/dev/null 2>&1 || true
-    # With no mount location, the empty folder Docker made in Lite's folder for an earlier one goes: the manager
-    # takes /data/library/place being there for a mount location. Only ever removed when empty.
-    if [ -z "$mount_inside" ]; then rmdir "$LITE_HOME/library/place" 2>/dev/null || true; fi
     $DOCKER run "$@" >/dev/null || fail "Mediagg Server Lite did not start. See: $DOCKER logs $LITE_NAME"
     install_done
     # The version now, for the update helper's status.
@@ -2650,8 +2631,7 @@ install_lite() {
     record media "$media"
     record_only media-lite "$media"
     printf '%s\n' "$lite_films" "$lite_series" "$lite_music" | grep . | while IFS= read -r folder; do record existing "$folder"; done
-    # None after one from before was dropped (mount_refused): recorded as none, so it is not offered again.
-    if [ -n "$mount" ] || [ "$mount_dropped" = true ]; then record_only mount-lite "$mount"; fi
+    if [ -n "$mount" ]; then record_only mount-lite "$mount"; fi
     printf '%s\n' "$lite_previous" | sed -n 's#^[^=]*=##p' | while IFS= read -r folder; do record existing "$folder"; done
     lite_update_helper
     # Updated by hand after a failed update from the page: the failure is no longer the news.
@@ -2889,7 +2869,7 @@ if grep -q '"pageOnNetwork": true' "$state" 2>/dev/null; then page_on_network=tr
 # Phones and TVs keep reaching it after a re-run if they were let in before.
 bind=127.0.0.1
 if grep -q '"network": true' "$state" 2>/dev/null || [ "$page_on_network" = true ]; then bind=0.0.0.0; fi
-full_name="$(server_name "$NAME" "$computer" "Mediagg Server")"
+full_name="$(server_name "$NAME" "Mediagg Server")"
 announce_fallback="$full_name"
 set -- -d --name "$NAME" --restart unless-stopped \
     --network "$NETWORK" \
@@ -2943,7 +2923,7 @@ if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server" "$port"; fi
 record home "$STACK_HOME"
 record media "$media"
 record_only media-full "$media"
-if [ -n "$mount" ] || [ "$mount_dropped" = true ]; then record_only mount-full "$mount"; fi
+if [ -n "$mount" ]; then record_only mount-full "$mount"; fi
 
 title="Mediagg Server"
 container="$NAME"
