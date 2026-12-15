@@ -1,5 +1,5 @@
 ---
-title: Mediagg Server
+title: Mediagg Server and Mediagg Server Lite
 summary: A home media server on your Mac or Linux computer, set up for you, and handed to Mediagg with one code.
 icon: computer
 order: 45
