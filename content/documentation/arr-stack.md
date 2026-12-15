@@ -1,5 +1,6 @@
 ---
 title: Mediagg Server and Mediagg Server Lite
+sidebar: Mediagg Server = arr-stack/install#mediagg-server; Mediagg Server Lite = arr-stack/install#mediagg-server-lite
 summary: A home media server on your Mac or Linux computer, set up for you, and handed to Mediagg with one code.
 icon: computer
 order: 45

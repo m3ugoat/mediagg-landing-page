@@ -15,6 +15,21 @@ curl -fsSL https://mediagg.app/install.sh | sh
 That is the whole install. Run it as yourself, not with `sudo`: it asks for your password when it
 needs it.
 
+## Mediagg Server Lite
+
+The command above installs **Mediagg Server Lite**: one container that finds, downloads and plays
+films, series and music in Mediagg, with nothing else to install. In a terminal the installer asks
+which edition, and Enter takes Mediagg Server Lite.
+
+## Mediagg Server
+
+**Mediagg Server** is the full edition: it installs Jellyfin, Emby or Plex, Navidrome, Audiobookshelf
+and the services that find and fetch more, and connects them. To install it:
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --full
+```
+
 ## On a Mac
 
 1. **You choose Mediagg Server Lite or Mediagg Server.** The installer asks which and recommends

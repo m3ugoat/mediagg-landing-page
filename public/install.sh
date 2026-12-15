@@ -2517,10 +2517,10 @@ default_server_name() {
     printf '%s%s' "$name_base" "$name_suffix"
 }
 # The name a server here was given ([1], its container), kept exactly as it is, whatever it is. Set up here
-# (set_up: its state or folder) with its container gone, what 0.25.0 gave it ([3]: the computer's alone, or with
-# " Lite" after it). Only a new install has default_server_name ([2], the product). HOST_COMPUTER beside it gives
-# the manager the computer's own name.
-server_name() { # container, product, name before 0.25.1
+# (set_up: its state or folder) with its container gone, what the installer before 0.26 gave it ([3]: the
+# computer's alone, or with " Lite" after it). Only a new install has default_server_name ([2], the product).
+# HOST_COMPUTER beside it gives the manager the computer's own name.
+server_name() { # container, product, name before 0.26
     name_before="$($DOCKER inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null | sed -n 's/^HOST_NAME=//p' | head -1 || true)"
     if [ -n "$name_before" ]; then
         printf '%s' "$name_before"
