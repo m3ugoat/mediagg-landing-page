@@ -134,8 +134,9 @@ under `Settings`, turns that off: Docker Desktop is then no longer opened for it
 `Change password`, under `Settings`, changes it for the dashboard and every service at once. Paired
 devices pick it up by themselves.
 
-Forgotten it? It is in `MediaggStack/manager/state.json` in your home folder, which only your
-account can read. That file also holds every service's API key.
+Forgotten it? It is in your server's settings folder, which only your account can read, with every
+service's API key: `.mediagg/server/secrets.json` in your home folder for a server installed from 0.26,
+`MediaggStack/manager/state.json` for one installed before. `Settings` shows the whole path.
 
 ## Watching away from home
 
