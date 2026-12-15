@@ -17,8 +17,9 @@ needs it.
 
 ## On a Mac
 
-1. **You choose Mediagg Server Lite or Mediagg Server.** The installer asks which and recommends Lite:
-   Enter installs Lite, `--full` installs Mediagg Server. An existing install keeps its edition.
+1. **You choose Mediagg Server Lite or Mediagg Server.** The installer asks which and recommends
+   Mediagg Server Lite: Enter installs Mediagg Server Lite, `--full` installs Mediagg Server. Without
+   a terminal it installs Mediagg Server Lite. An existing install keeps its edition.
 2. **Mediagg's engine is set up**: a small Linux VM on your Mac, made with Apple's own
    virtualisation, that runs the server. Docker Desktop is not needed. The first time takes about a
    minute; after that it starts by itself when you sign in. It uses only the memory and disk it needs.
