@@ -2516,14 +2516,22 @@ default_server_name() {
     fi
     printf '%s%s' "$name_base" "$name_suffix"
 }
-# The name a server here was given ([1], its container), kept exactly as it is, whatever it is; a new install
-# has default_server_name ([2], the product). HOST_COMPUTER beside it gives the manager the computer's own name.
-server_name() { # container, product
+# The name a server here was given ([1], its container), kept exactly as it is, whatever it is. Set up here
+# (set_up: its state or folder) with its container gone, what 0.25.0 gave it ([3]: the computer's alone, or with
+# " Lite" after it). Only a new install has default_server_name ([2], the product). HOST_COMPUTER beside it gives
+# the manager the computer's own name.
+server_name() { # container, product, name before 0.25.1
     name_before="$($DOCKER inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null | sed -n 's/^HOST_NAME=//p' | head -1 || true)"
-    if [ -z "$name_before" ]; then default_server_name "$computer" "$2"; else printf '%s' "$name_before"; fi
+    if [ -n "$name_before" ]; then
+        printf '%s' "$name_before"
+    elif [ "$set_up" = true ]; then
+        printf '%s' "$3"
+    else
+        default_server_name "$computer" "$2"
+    fi
 }
 install_lite() {
-    lite_name="$(server_name "$LITE_NAME" "Mediagg Server Lite")"
+    lite_name="$(server_name "$LITE_NAME" "Mediagg Server Lite" "$computer Lite")"
     # The folders it read before stay, unless given anew.
     mounts="$($DOCKER inspect -f '{{range .Mounts}}{{.Destination}}={{.Source}}{{"\n"}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
     if [ -z "$lite_films" ]; then lite_films="$(printf '%s\n' "$mounts" | sed -n 's#^/data/library/films=##p')"; fi
@@ -2869,7 +2877,7 @@ if grep -q '"pageOnNetwork": true' "$state" 2>/dev/null; then page_on_network=tr
 # Phones and TVs keep reaching it after a re-run if they were let in before.
 bind=127.0.0.1
 if grep -q '"network": true' "$state" 2>/dev/null || [ "$page_on_network" = true ]; then bind=0.0.0.0; fi
-full_name="$(server_name "$NAME" "Mediagg Server")"
+full_name="$(server_name "$NAME" "Mediagg Server" "$computer")"
 announce_fallback="$full_name"
 set -- -d --name "$NAME" --restart unless-stopped \
     --network "$NETWORK" \
