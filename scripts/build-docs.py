@@ -128,6 +128,18 @@ class Page:
                 raise DocError(f"{path}: unknown platform {p!r}; have {sorted(PLATFORMS)}")
 
         self.stub = self.meta.get("stub", "").lower() in ("true", "yes", "1")
+
+        # A section that covers two things -- Mediagg Server and Mediagg Server Lite -- may stand in the
+        # sidebar as one link to each, in place of its title: `sidebar: Label = path#anchor; Label = path`,
+        # each path under BASE. The page's own title and h1 stay its title.
+        self.sidebar_links: list[tuple[str, str]] = []
+        for item in (x.strip() for x in self.meta.get("sidebar", "").split(";")):
+            if not item:
+                continue
+            label, eq, target = (part.strip() for part in item.partition("="))
+            if not eq or not label or not target:
+                raise DocError(f"{path}: 'sidebar' wants 'Label = path' pairs separated by ';', not {item!r}")
+            self.sidebar_links.append((label, f"{BASE}/{target.lstrip('/')}"))
         self.children: list[Page] = []
 
     @property
@@ -384,7 +396,11 @@ def sidebar(sections: list[Page], current: Page) -> str:
         here = current.slug == section.slug or current.parent == section.slug
         out.append(f'<div class="sbsec{" open" if here else ""}">')
         on = " on" if current.slug == section.slug else ""
-        out.append(f'<a class="sbtitle{on}" href="{section.url}">{html.escape(section.title)}</a>')
+        if section.sidebar_links:
+            for label, href in section.sidebar_links:
+                out.append(f'<a class="sbtitle{on}" href="{html.escape(href, quote=True)}">{html.escape(label)}</a>')
+        else:
+            out.append(f'<a class="sbtitle{on}" href="{section.url}">{html.escape(section.title)}</a>')
         if section.children:
             links = "".join(
                 f'<li><a class="{"on" if child.slug == current.slug else ""}" '
