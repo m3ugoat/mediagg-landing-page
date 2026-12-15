@@ -1519,6 +1519,17 @@ PLIST
 # here, so it carries no quarantine and Gatekeeper does not ask; its program is a two-line shell script.
 # MediaggShortcut in its Info.plist marks it as this script's: --uninstall removes only one so marked.
 SHORTCUT_MARK=MediaggShortcut
+# The shortcut's icon, fetched from the site rather than carried in this script, and used only if it is
+# the file that was published: the SHA-256 of each edition's .icns, changed here whenever the icon is.
+ICON_URL=https://mediagg.app/icons
+ICON_SHA256_FULL=23c47eec11be6396df1ed0b504431dfb49edc03df2a46abc0e43c9454a0e949a
+ICON_SHA256_LITE=04d7bc8b2740c613636bc4b44aac3aac8bb41ac70c39abd39058fd8a14a6c495
+# shortcut_icon <name> <sha256> <file>: the icon at <file>, or nothing. Any failure — offline, a changed
+# file, no shasum — means a shortcut without an icon, as before, never an error.
+shortcut_icon() {
+    curl -fsSL --max-time 10 -o "$3" "$ICON_URL/$1.icns" 2>/dev/null || return 1
+    [ "$(shasum -a 256 "$3" 2>/dev/null | cut -d' ' -f1)" = "$2" ]
+}
 shortcut_ours() { grep -q "<key>$SHORTCUT_MARK</key>" "$1/Contents/Info.plist" 2>/dev/null; }
 shortcut_added=false
 shortcut_macos() { # title port
@@ -1541,12 +1552,18 @@ shortcut_macos() { # title port
         say "Would add $app, which opens $url."
         return 0
     fi
-    id="app.mediagg.shortcut.server"
-    if [ "$1" = "Mediagg Server Lite" ]; then id="app.mediagg.shortcut.lite"; fi
+    id="app.mediagg.shortcut.server"; icon_name=mediagg-server; icon_sha="$ICON_SHA256_FULL"
+    if [ "$1" = "Mediagg Server Lite" ]; then id="app.mediagg.shortcut.lite"; icon_name=mediagg-server-lite; icon_sha="$ICON_SHA256_LITE"; fi
     new=true
     if [ -d "$app" ]; then new=false; fi
     rm -rf "$app"
-    mkdir -p "$app/Contents/MacOS"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+    icon_key=""
+    if shortcut_icon "$icon_name" "$icon_sha" "$app/Contents/Resources/AppIcon.icns"; then
+        icon_key="<key>CFBundleIconFile</key><string>AppIcon</string>"
+    else
+        rm -rf "$app/Contents/Resources"
+    fi
     cat >"$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -1554,6 +1571,7 @@ shortcut_macos() { # title port
 <dict>
     <key>CFBundleExecutable</key>
     <string>open-dashboard</string>
+    $icon_key
     <key>CFBundleIdentifier</key>
     <string>$id</string>
     <key>CFBundleName</key>
@@ -1571,6 +1589,8 @@ shortcut_macos() { # title port
 PLIST
     printf '#!/bin/sh\n# Made by install.sh: opens the dashboard.\nexec /usr/bin/open %s\n' "$(quoted "$url")" >"$app/Contents/MacOS/open-dashboard"
     chmod +x "$app/Contents/MacOS/open-dashboard"
+    # Touched last, so Finder redraws the icon it may already have cached for this name.
+    touch "$app"
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app" >/dev/null 2>&1 || true
     record shortcut "$app"
     shortcut_added="$new"
