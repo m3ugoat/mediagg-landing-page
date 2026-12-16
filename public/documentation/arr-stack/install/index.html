@@ -83,10 +83,10 @@
 <p><strong>Mediagg Server</strong> is the full edition: it installs Jellyfin, Emby or Plex, Navidrome, Audiobookshelf and the services that find and fetch more, and connects them. To install it:</p>
 <pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --full</code></pre>
 <h2 id="on-a-mac">On a Mac</h2>
-<ol class="steps"><li><strong>You choose Mediagg Server Lite or Mediagg Server.</strong> The installer asks which and recommends Mediagg Server Lite: Enter installs Mediagg Server Lite, <code>--full</code> installs Mediagg Server. Without a terminal it installs Mediagg Server Lite. An existing install keeps its edition.</li><li><strong>Mediagg's engine is set up</strong>: a small Linux VM on your Mac, made with Apple's own virtualisation, that runs the server. Docker Desktop is not needed. The first time takes about a minute; after that it starts by itself when you sign in. It uses only the memory and disk it needs.</li><li><strong>You choose the drive or folder the server may use</strong> — the one your media is in, or a new one for it. The ordinary macOS folder picker opens. The server will only ever see this folder and its own — not your Desktop, Documents, Dropbox or anything else. Your whole home folder, or the whole Mac, cannot be chosen. For Mediagg Server Lite a folder is optional: <code>Cancel</code> means none.</li><li><strong>Terminal prints a link</strong> — <code>Open this link to finish setting it up</code> — and opens it in your browser. The server is also added to your Applications folder, so Spotlight finds it next time.</li></ol>
+<ol class="steps"><li><strong>You choose Mediagg Server Lite or Mediagg Server.</strong> On a computer with neither, the installer asks which and recommends Mediagg Server Lite: Enter installs it, and so does a run without a terminal. A computer that already has one is not asked: the command updates the one it has. <a href="#commands">Commands</a> lists the commands for each edition.</li><li><strong>Mediagg's engine is set up</strong>: a small Linux VM on your Mac, made with Apple's own virtualisation, that runs the server. Docker Desktop is not needed. The first time takes about a minute; after that it starts by itself when you sign in. It uses only the memory and disk it needs.</li><li><strong>You choose the drive or folder the server may use</strong> — the one your media is in, or a new one for it. The ordinary macOS folder picker opens. The server will only ever see this folder and its own — not your Desktop, Documents, Dropbox or anything else. Your whole home folder, or the whole Mac, cannot be chosen. For Mediagg Server Lite a folder is optional: <code>Cancel</code> means none.</li><li><strong>Terminal prints a link</strong> — <code>Open this link to finish setting it up</code> — and opens it in your browser. The server is also added to your Applications folder, so Spotlight finds it next time.</li></ol>
 <p>If your folder is on an external drive, macOS asks once whether Mediagg may use it. That is the folder you just chose — say yes.</p>
 <p><strong>Prefer Docker Desktop?</strong> Add <code>--docker</code>: <code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --docker</code>. A server already running in Docker Desktop stays there when you run the command again.</p>
-<p><strong>How it is, any time:</strong> <code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --status</code> shows whether each server is running, its address, and what it uses. <code>--stop --lite</code> and <code>--start --lite</code> stop and start Mediagg Server Lite; <code>--full</code> does the same for Mediagg Server. With both on the computer, <code>--stop</code> or <code>--start</code> alone asks which. <a href="#its-command">Its command</a> does the same without the rest. Its Settings page, under <strong>Engine</strong>, explains the engine in full.</p>
+<p><strong>How it is, any time:</strong> <code>--status</code> shows whether each server is running, its address, and what it uses; <a href="#commands">Commands</a> has it and the rest. Its Settings page, under <strong>Engine</strong>, explains the engine in full.</p>
 <h2 id="on-linux">On Linux</h2>
 <ol class="steps"><li><strong>You choose the drive or folder the server may use</strong> — the one your media is in, or a new one for it. On a desktop a folder picker opens; otherwise the terminal asks, <strong>Tab completes the path</strong> as at any prompt, and Enter takes the default shown in brackets — <code>[none]</code> for Mediagg Server Lite. Your whole home folder, or <code>/</code>, cannot be chosen. For an external drive, give its folder under <code>/media</code> or <code>/mnt</code> — and keep it mounted there.</li><li><strong>Docker is installed, if it is not already</strong>, with Docker's own install script, and set to start with the computer — so the server is back after a restart even with nobody signed in.</li><li><strong>Mediagg Server is downloaded and started</strong>, and a link is printed.</li></ol>
 <p><strong>Setting up a computer with no screen</strong> — a Raspberry Pi or a server you reach over SSH — works the same way. The link printed is to open on any computer or phone on the same network. It uses the computer's name on your network where it has one, such as <code>http://raspberrypi.local:7979/setup?token=…</code>, with its number address on the next line, <code>(or http://192.168.1.20:7979/…)</code>, for a phone or network that does not know the name. Because you set it up from another computer, its services are on your network from the start, so every service the dashboard links to opens from where you are.</p>
@@ -100,11 +100,73 @@
 <p>Next: <a href="/documentation/arr-stack/set-up">Setting it up</a>.</p>
 <h2 id="running-it-again">Running it again</h2>
 <p>The same command updates the server when a new version is out, and repairs an install that went wrong. It asks nothing: it keeps the edition, your folder, your password and everything you have set up. It says what it did — <code>Updated Mediagg Server Lite 0.25.0 → 0.26.0</code>, or that the version you have is up to date — and prints <code>Its dashboard:</code> with the dashboard's address.</p>
-<h2 id="its-command">Its command</h2>
-<p>At the end of a first install in a terminal, the installer asks <code>Add the mediagg-server-lite command, for status, start, stop, update and uninstall? [y/N]</code> (for Mediagg Server, <code>mediagg-server</code>), then asks for the Mac's password. On Linux the command is added without asking.</p>
-<p>Then, in any terminal:</p>
-<pre><code>mediagg-server-lite status | start | stop | update | uninstall</code></pre>
-<p>Each acts on that edition only. Without the command, the same is done through the install command: <code>--status --lite</code>, <code>--start --lite</code>, <code>--stop --lite</code>, <code>--lite</code> (update) and <code>--uninstall --lite</code>, or <code>--full</code> for Mediagg Server. To add the command later, run the install command with <code>--add-command --lite</code> (or <code>--full</code>). Every command is under the server's <strong>Settings › Commands</strong>, each with <strong>Copy</strong>.</p>
+<h2 id="commands">Commands</h2>
+<p>Each edition has its own commands, and each acts on that edition only. <code>stop</code> keeps the server stopped after a restart, until <code>start</code>. Every command is also under the server's <strong>Settings › Commands</strong>, each with <strong>Copy</strong>.</p>
+<p>At the end of a first install in a terminal, the installer asks <code>Add the mediagg-server-lite command, for status, start, stop, update and uninstall? [y/N]</code> (for Mediagg Server, <code>mediagg-server</code>), then asks for the Mac's password. On Linux the command is added without asking. <code>--add-command</code> adds it later.</p>
+<h3 id="mediagg-server-lite">Mediagg Server Lite</h3>
+<p><strong>Install or update</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --lite</code></pre>
+<p><strong>Status</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --status --lite</code></pre>
+<p><strong>Stop</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --lite</code></pre>
+<p><strong>Start</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --lite</code></pre>
+<p><strong>Uninstall</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite</code></pre>
+<p><strong>Add the mediagg-server-lite command</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --add-command --lite</code></pre>
+<p>With the <code>mediagg-server-lite</code> command added, the same in short:</p>
+<p><strong>Status</strong></p>
+<pre><code>mediagg-server-lite status</code></pre>
+<p><strong>Start</strong></p>
+<pre><code>mediagg-server-lite start</code></pre>
+<p><strong>Stop</strong></p>
+<pre><code>mediagg-server-lite stop</code></pre>
+<p><strong>Update</strong></p>
+<pre><code>mediagg-server-lite update</code></pre>
+<p><strong>Uninstall</strong></p>
+<pre><code>mediagg-server-lite uninstall</code></pre>
+<h3 id="mediagg-server">Mediagg Server</h3>
+<p><strong>Install or update</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --full</code></pre>
+<p><strong>Status</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --status --full</code></pre>
+<p><strong>Stop</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --full</code></pre>
+<p><strong>Start</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --full</code></pre>
+<p><strong>Uninstall</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --full</code></pre>
+<p><strong>Add the mediagg-server command</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --add-command --full</code></pre>
+<p>With the <code>mediagg-server</code> command added, the same in short:</p>
+<p><strong>Status</strong></p>
+<pre><code>mediagg-server status</code></pre>
+<p><strong>Start</strong></p>
+<pre><code>mediagg-server start</code></pre>
+<p><strong>Stop</strong></p>
+<pre><code>mediagg-server stop</code></pre>
+<p><strong>Update</strong></p>
+<pre><code>mediagg-server update</code></pre>
+<p><strong>Uninstall</strong></p>
+<pre><code>mediagg-server uninstall</code></pre>
+<h3 id="both-editions">Both editions</h3>
+<p><strong>Status of both</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --status</code></pre>
+<p><strong>Stop both</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --all</code></pre>
+<p><strong>Start both</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --all</code></pre>
+<p><strong>Uninstall both</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --all</code></pre>
+<h3 id="without-lite-or-full">Without --lite or --full</h3>
+<p>The commands without <code>--lite</code> or <code>--full</code> act on the edition on the computer:</p>
+<div class="tablewrap"><table><thead><tr><th>On the computer</th><th>Install or update</th><th>Stop, start, uninstall</th></tr></thead><tbody><tr><td>Neither edition</td><td>Asks which to install. Enter installs Mediagg Server Lite.</td><td>Uninstall removes anything left over</td></tr><tr><td>Mediagg Server Lite</td><td>Updates Mediagg Server Lite</td><td>Mediagg Server Lite</td></tr><tr><td>Mediagg Server</td><td>Updates Mediagg Server</td><td>Mediagg Server</td></tr><tr><td>Both</td><td>Updates Mediagg Server Lite</td><td>Asks which</td></tr></tbody></table></div>
+<h3 id="options">Options</h3>
+<div class="tablewrap"><table><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody><tr><td><code>--yes</code></td><td>With <code>--uninstall</code>: asks nothing. Your films, series and music are kept.</td></tr><tr><td><code>--delete-media</code></td><td>With <code>--uninstall</code>: also deletes the films, series and music Mediagg made. Folders you added are never deleted.</td></tr><tr><td><code>--dry-run</code></td><td>Shows what would be done and changes nothing.</td></tr><tr><td><code>--docker</code></td><td>On a Mac: runs on Docker Desktop instead of Mediagg's engine.</td></tr><tr><td><code>--engine-cpus N</code></td><td>On a Mac: the processors Mediagg's engine may use.</td></tr><tr><td><code>--engine-memory GB</code></td><td>On a Mac: the memory Mediagg's engine may use.</td></tr></tbody></table></div>
+<p>Options go after <code>sh -s --</code>, in any order. For example:</p>
+<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite --yes</code></pre>
 <div class="pnav"><a class="pn prev" href="/documentation/arr-stack"><b>Previous</b>Mediagg Server and Mediagg Server Lite</a><a class="pn next" href="/documentation/arr-stack/set-up"><b>Next</b>Setting it up</a></div>
 </article>
 </main>

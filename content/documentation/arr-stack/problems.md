@@ -51,13 +51,19 @@ for what it turned on.
 **A whole edition:** each edition removes only itself, with everything it added. For Mediagg Server Lite:
 
 ```
-mediagg-server-lite uninstall
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite
 ```
 
-or `curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite`. For Mediagg Server:
-`mediagg-server uninstall`, or the install command with `--uninstall --full`. `Settings` › `Commands`
-shows the command to copy. With both editions on the computer, `--uninstall` alone asks which; `--uninstall --all`
-removes both.
+For Mediagg Server:
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --full
+```
+
+With the edition's command added, `mediagg-server-lite uninstall` or `mediagg-server uninstall` does the
+same. `Settings` › `Commands` shows the command to copy. With both editions on the computer,
+`--uninstall` alone asks which; `--uninstall --all` removes both.
+[Commands](/documentation/arr-stack/install#commands) lists every command.
 
 It asks once whether to delete your films, series and music too; No keeps them. Folders you added
 are never deleted. On a Mac, Mediagg's engine goes only with the last edition. On Linux, removing Docker is offered

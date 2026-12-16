@@ -20,3 +20,25 @@
   if (narrow.addEventListener) narrow.addEventListener('change', apply);
   else narrow.addListener(apply);
 })();
+
+/* A Copy button on every code block, copying its text. Without JavaScript or a clipboard the
+   block is still there to select by hand. */
+(function () {
+  if (!navigator.clipboard) return;
+  document.querySelectorAll('pre').forEach(function (pre) {
+    var code = pre.querySelector('code') || pre;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'copy';
+    b.textContent = 'Copy';
+    b.setAttribute('aria-label', 'Copy this command');
+    b.addEventListener('click', function () {
+      navigator.clipboard.writeText(code.textContent.replace(/\n+$/, '')).then(function () {
+        b.textContent = 'Copied';
+        setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+      });
+    });
+    pre.classList.add('copyable');
+    pre.appendChild(b);
+  });
+})();

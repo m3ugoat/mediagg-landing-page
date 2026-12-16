@@ -32,9 +32,10 @@ curl -fsSL https://mediagg.app/install.sh | sh -s -- --full
 
 ## On a Mac
 
-1. **You choose Mediagg Server Lite or Mediagg Server.** The installer asks which and recommends
-   Mediagg Server Lite: Enter installs Mediagg Server Lite, `--full` installs Mediagg Server. Without
-   a terminal it installs Mediagg Server Lite. An existing install keeps its edition.
+1. **You choose Mediagg Server Lite or Mediagg Server.** On a computer with neither, the installer asks
+   which and recommends Mediagg Server Lite: Enter installs it, and so does a run without a terminal.
+   A computer that already has one is not asked: the command updates the one it has.
+   [Commands](#commands) lists the commands for each edition.
 2. **Mediagg's engine is set up**: a small Linux VM on your Mac, made with Apple's own
    virtualisation, that runs the server. Docker Desktop is not needed. The first time takes about a
    minute; after that it starts by itself when you sign in. It uses only the memory and disk it needs.
@@ -51,11 +52,9 @@ you just chose — say yes.
 **Prefer Docker Desktop?** Add `--docker`: `curl -fsSL https://mediagg.app/install.sh | sh -s -- --docker`.
 A server already running in Docker Desktop stays there when you run the command again.
 
-**How it is, any time:** `curl -fsSL https://mediagg.app/install.sh | sh -s -- --status` shows whether
-each server is running, its address, and what it uses. `--stop --lite` and `--start --lite` stop and start
-Mediagg Server Lite; `--full` does the same for Mediagg Server. With both on the computer, `--stop` or
-`--start` alone asks which. [Its command](#its-command) does the same without the rest. Its Settings
-page, under **Engine**, explains the engine in full.
+**How it is, any time:** `--status` shows whether each server is running, its address, and what it
+uses; [Commands](#commands) has it and the rest. Its Settings page, under **Engine**, explains the
+engine in full.
 
 ## On Linux
 
@@ -107,19 +106,207 @@ It asks nothing: it keeps the edition, your folder, your password and everything
 says what it did — `Updated Mediagg Server Lite 0.25.0 → 0.26.0`, or that the version you have is up
 to date — and prints `Its dashboard:` with the dashboard's address.
 
-## Its command
+## Commands
+
+Each edition has its own commands, and each acts on that edition only. `stop` keeps the server stopped
+after a restart, until `start`. Every command is also under the server's **Settings › Commands**, each
+with **Copy**.
 
 At the end of a first install in a terminal, the installer asks
 `Add the mediagg-server-lite command, for status, start, stop, update and uninstall? [y/N]`
-(for Mediagg Server, `mediagg-server`), then asks for the Mac's password. On Linux the command is added without asking.
+(for Mediagg Server, `mediagg-server`), then asks for the Mac's password. On Linux the command is added
+without asking. `--add-command` adds it later.
 
-Then, in any terminal:
+### Mediagg Server Lite
+
+**Install or update**
 
 ```
-mediagg-server-lite status | start | stop | update | uninstall
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --lite
 ```
 
-Each acts on that edition only. Without the command, the same is done through the install command:
-`--status --lite`, `--start --lite`, `--stop --lite`, `--lite` (update) and `--uninstall --lite`, or `--full`
-for Mediagg Server. To add the command later, run the install command with `--add-command --lite`
-(or `--full`). Every command is under the server's **Settings › Commands**, each with **Copy**.
+**Status**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --status --lite
+```
+
+**Stop**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --lite
+```
+
+**Start**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --lite
+```
+
+**Uninstall**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite
+```
+
+**Add the mediagg-server-lite command**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --add-command --lite
+```
+
+With the `mediagg-server-lite` command added, the same in short:
+
+**Status**
+
+```
+mediagg-server-lite status
+```
+
+**Start**
+
+```
+mediagg-server-lite start
+```
+
+**Stop**
+
+```
+mediagg-server-lite stop
+```
+
+**Update**
+
+```
+mediagg-server-lite update
+```
+
+**Uninstall**
+
+```
+mediagg-server-lite uninstall
+```
+
+### Mediagg Server
+
+**Install or update**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --full
+```
+
+**Status**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --status --full
+```
+
+**Stop**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --full
+```
+
+**Start**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --full
+```
+
+**Uninstall**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --full
+```
+
+**Add the mediagg-server command**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --add-command --full
+```
+
+With the `mediagg-server` command added, the same in short:
+
+**Status**
+
+```
+mediagg-server status
+```
+
+**Start**
+
+```
+mediagg-server start
+```
+
+**Stop**
+
+```
+mediagg-server stop
+```
+
+**Update**
+
+```
+mediagg-server update
+```
+
+**Uninstall**
+
+```
+mediagg-server uninstall
+```
+
+### Both editions
+
+**Status of both**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --status
+```
+
+**Stop both**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --all
+```
+
+**Start both**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --all
+```
+
+**Uninstall both**
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --all
+```
+
+### Without --lite or --full
+
+The commands without `--lite` or `--full` act on the edition on the computer:
+
+| On the computer | Install or update | Stop, start, uninstall |
+| ---- | ---- | ---- |
+| Neither edition | Asks which to install. Enter installs Mediagg Server Lite. | Uninstall removes anything left over |
+| Mediagg Server Lite | Updates Mediagg Server Lite | Mediagg Server Lite |
+| Mediagg Server | Updates Mediagg Server | Mediagg Server |
+| Both | Updates Mediagg Server Lite | Asks which |
+
+### Options
+
+| Option | What it does |
+| ---- | ---- |
+| `--yes` | With `--uninstall`: asks nothing. Your films, series and music are kept. |
+| `--delete-media` | With `--uninstall`: also deletes the films, series and music Mediagg made. Folders you added are never deleted. |
+| `--dry-run` | Shows what would be done and changes nothing. |
+| `--docker` | On a Mac: runs on Docker Desktop instead of Mediagg's engine. |
+| `--engine-cpus N` | On a Mac: the processors Mediagg's engine may use. |
+| `--engine-memory GB` | On a Mac: the memory Mediagg's engine may use. |
+
+Options go after `sh -s --`, in any order. For example:
+
+```
+curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite --yes
+```

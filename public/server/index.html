@@ -44,7 +44,7 @@ p{margin:0}
 .card{background:var(--card);border-radius:24px;padding:24px}
 .pill{display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:16px;background:var(--line);color:var(--ink);font-size:14px;font-weight:500}
 .cmd{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:12px 14px;max-width:640px}
-.cmd code{flex:1;min-width:0;font:15px var(--mono);color:var(--ink);overflow-x:auto;white-space:nowrap}
+.cmd code{flex:1;min-width:0;font:15px var(--mono);color:var(--ink);overflow-wrap:anywhere}
 .cmd button{flex:none;height:36px;padding:0 14px;border-radius:18px;border:0;background:var(--chip);color:var(--chip-ink);font:600 14px var(--sans);cursor:pointer}
 .play{display:block;line-height:0;margin:-10px -6px}
 .top{position:sticky;top:0;z-index:5;background:rgba(15,14,19,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -103,7 +103,7 @@ footer .lbl{font-size:12px}
     <div class="cmd"><code>curl -fsSL https://mediagg.app/install.sh | sh</code><button type="button" data-copy="curl -fsSL https://mediagg.app/install.sh | sh" aria-label="Copy the install command">Copy</button></div>
     <p class="small mute">The command installs Mediagg Server Lite. To install Mediagg Server, the full edition:</p>
     <div class="cmd"><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --full</code><button type="button" data-copy="curl -fsSL https://mediagg.app/install.sh | sh -s -- --full" aria-label="Copy the command that installs Mediagg Server">Copy</button></div>
-    <p class="small mute">Paste it into a terminal, on the computer itself or over SSH. It runs in Docker and installs Docker if it is missing. To remove it: <code style="font-family:var(--mono)">curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall</code></p>
+    <p class="small mute">Paste it into a terminal, on the computer itself or over SSH. It runs in Docker and installs Docker if it is missing. <a href="/documentation/arr-stack/install#commands">The commands for each edition</a>: update, status, stop, start and uninstall.</p>
   </div>
 </section>
 
