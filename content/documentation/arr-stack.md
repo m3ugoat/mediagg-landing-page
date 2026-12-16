@@ -35,14 +35,18 @@ it is mixed into your system, and all of it can be removed again in one go.
 
 ## What you need
 
-- **A Mac**, Apple silicon or Intel. The installer sets up Mediagg's engine — a small Linux VM made with
-  Apple's own virtualisation — so nothing else is needed. Docker Desktop works too, if you prefer it.
-- **Or a 64-bit Linux computer** — Debian, Ubuntu, Raspberry Pi OS (64-bit), Fedora and the like, on
-  Intel/AMD or ARM. A Raspberry Pi 4 or 5 with 4 GB or more is enough. The installer adds Docker if it
-  is not there.
-- **Space.** For Mediagg Server, about 1.4 GB to download and 4 GB on disk for every service; Mediagg
-  Server Lite needs less. Plus your films and series — an external drive is fine.
-- **Your device on the same network** as the computer.
+Mediagg Server Lite is lightweight: under 500 MB of memory/RAM.
+
+| | Mediagg Server Lite | Mediagg Server |
+|---|---|---|
+| Mac | Apple silicon or Intel, macOS 13 or later, 8 GB of memory, 2 GB of space | Apple silicon or Intel, macOS 13 or later, 16 GB of memory, 6 GB of space |
+| Raspberry Pi | Pi 4 or 5 with 2 GB or more, 64-bit Raspberry Pi OS, 2 GB of space | Pi 4 or 5 with 4 GB or more, 64-bit Raspberry Pi OS, 6 GB of space |
+| Linux computer | 64-bit, 2 GB of memory, 2 GB of space | 64-bit, 4 GB of memory, 6 GB of space |
+| Also | Space for your films, series and music, and your devices on the same home network | the same |
+
+On a Mac the installer sets up Mediagg's engine, a small Linux VM made with Apple's own virtualisation, so nothing
+else is needed; Docker Desktop works too, if you prefer it. On Linux, Debian, Ubuntu, Raspberry Pi OS (64-bit),
+Fedora and the like, on Intel/AMD or ARM, the installer adds Docker if it is not there.
 
 Everything Mediagg Server installs is free to use, and all of it but Plex and Emby is open source, as are Docker on Linux and Mediagg's
 engine. Docker Desktop, if you choose it on a Mac, is free for personal use, education and small businesses.

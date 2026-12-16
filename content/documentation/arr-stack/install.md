@@ -52,7 +52,9 @@ you just chose — say yes.
 A server already running in Docker Desktop stays there when you run the command again.
 
 **How it is, any time:** `curl -fsSL https://mediagg.app/install.sh | sh -s -- --status` shows whether
-it is running, its address, and what it uses. `--stop` and `--start` stop and start it. Its Settings
+each server is running, its address, and what it uses. `--stop --lite` and `--start --lite` stop and start
+Mediagg Server Lite; `--full` does the same for Mediagg Server. With both on the computer, `--stop` or
+`--start` alone asks which. [Its command](#its-command) does the same without the rest. Its Settings
 page, under **Engine**, explains the engine in full.
 
 ## On Linux
@@ -104,3 +106,20 @@ The same command updates the server when a new version is out, and repairs an in
 It asks nothing: it keeps the edition, your folder, your password and everything you have set up. It
 says what it did — `Updated Mediagg Server Lite 0.25.0 → 0.26.0`, or that the version you have is up
 to date — and prints `Its dashboard:` with the dashboard's address.
+
+## Its command
+
+At the end of a first install in a terminal, the installer asks
+`Add the mediagg-server-lite command, for status, start, stop, update and uninstall? [y/N]`
+(for Mediagg Server, `mediagg-server`), then asks for the Mac's password. On Linux the command is added without asking.
+
+Then, in any terminal:
+
+```
+mediagg-server-lite status | start | stop | update | uninstall
+```
+
+Each acts on that edition only. Without the command, the same is done through the install command:
+`--status --lite`, `--start --lite`, `--stop --lite`, `--lite` (update) and `--uninstall --lite`, or `--full`
+for Mediagg Server. To add the command later, run the install command with `--add-command --lite`
+(or `--full`). Every command is under the server's **Settings › Commands**, each with **Copy**.
