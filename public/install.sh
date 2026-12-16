@@ -5,10 +5,15 @@
 #   curl -fsSL https://mediagg.app/install.sh | sh                       Mediagg Server Lite (recommended), or asks which
 #   curl -fsSL https://mediagg.app/install.sh | sh -s -- --lite          Mediagg Server Lite, unasked
 #   curl -fsSL https://mediagg.app/install.sh | sh -s -- --full          Mediagg Server (the full edition), unasked
-#   curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall    removes everything it put here, both editions
+#   curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite    removes Mediagg Server Lite, and only it
+#   curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --full    removes Mediagg Server, and only it
+#   curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --all     removes both, and what they share
 #   sh install.sh --dry-run                                               prints the `docker run`, changes nothing
 #   … | sh -s -- --status                  each server here: running or not, its address, version, whether it is announced on the network, what it runs on
-#   … | sh -s -- --stop / --start          stops or starts them (on a Mac with Mediagg's engine: the engine)
+#   … | sh -s -- --stop / --start          stops or starts one edition (--lite, --full) or both (--all); Mediagg's
+#                                          engine stops with the last edition running in it
+#   … | sh -s -- --add-command             adds the edition's own command: mediagg-server-lite or mediagg-server,
+#                                          with status, start, stop, update and uninstall (asks for sudo)
 #
 # On a Mac it runs on Mediagg's own engine: Docker Engine in a small Linux VM (Lima, Apple's Virtualization
 # framework), in ~/.mediagg-engine, downloaded and checked by this script — nothing else to install. --docker
@@ -179,6 +184,10 @@ show() {
 
 EDITION="${MEDIAGG_EDITION:-}"
 uninstall=false
+# The edition --uninstall, --start, --stop and --add-command act on: lite, full, all (--all), or none given (the
+# one here; with both here, a terminal is asked which).
+uninstall_all=false
+edition_flag=""
 dry_run=false
 yes=false
 delete_media_flag=false
@@ -193,12 +202,14 @@ while [ "$#" -gt 0 ]; do
     shift
     case "$option" in
         --uninstall) uninstall=true ;;
-        --lite) EDITION=lite ;;
-        --full) EDITION=full ;;
+        --lite) EDITION=lite edition_flag=lite ;;
+        --full) EDITION=full edition_flag=full ;;
+        --all) uninstall_all=true ;;
         --dry-run) dry_run=true ;;
         --yes) yes=true ;;
         --delete-media) delete_media_flag=true ;;
         --status) mode=status ;;
+        --add-command) mode=add-command ;;
         --start) mode=start ;;
         --stop) mode=stop ;;
         --engine) engine_wanted=mediagg ;;
@@ -210,9 +221,28 @@ while [ "$#" -gt 0 ]; do
             if [ "$option" = --engine-cpus ]; then engine_cpus="$1"; else engine_memory="$1"; fi
             shift
             ;;
-        *) fail "Unknown option: $option. There are --lite, --full, --dry-run, --status, --start, --stop, --uninstall (with --yes and --delete-media), and on a Mac --engine, --docker, --engine-cpus and --engine-memory." ;;
+        *) fail "Unknown option: $option. There are --lite, --full, --all, --dry-run, --status, --start, --stop, --uninstall (with --yes and --delete-media), --add-command, and on a Mac --engine, --docker, --engine-cpus and --engine-memory." ;;
     esac
 done
+if [ "$uninstall_all" = true ]; then
+    if [ "$uninstall" = false ]; then
+        case "$mode" in status | start | stop) ;; *) fail "--all goes with --uninstall, --start, --stop or --status: both editions." ;; esac
+    fi
+    [ -z "$edition_flag" ] || fail "--all removes both editions: give it without --lite or --full."
+fi
+# What this run was given that each edition's command passes on to its runs, as given — before this script sets
+# any of it (DOCKER_HOST, for Mediagg's engine).
+COMMAND_ENV="$(for var in MEDIAGG_IMAGE MEDIAGG_NO_PULL MEDIAGG_STACK_HOME MEDIAGG_LITE_HOME MEDIAGG_LITE_NAME MEDIAGG_ENGINE_HOME \
+    MEDIAGG_ENGINE MEDIAGG_COMMAND_BIN DOCKER_HOST; do
+    eval "value=\${$var:-}"
+    if [ -n "$value" ]; then printf "export %s='%s'\n" "$var" "$(printf '%s' "$value" | sed "s/'/'\\\\''/g")"; fi
+done)"
+uninstall_edition=""
+if [ "$uninstall_all" = true ]; then
+    uninstall_edition=all
+else
+    case "$EDITION" in lite | full) uninstall_edition="$EDITION" ;; esac
+fi
 case "$engine_wanted" in
     "" | mediagg | docker) ;;
     *) fail "MEDIAGG_ENGINE is \"$engine_wanted\": it must be mediagg or docker." ;;
@@ -266,15 +296,68 @@ engine_yaml() {
     cat <<'ENGINE_YAML'
 # Mediagg's own engine: Docker Engine in a small Linux VM (Lima, Apple's Virtualization.framework).
 # Measured in CONSUMER.md §6a. Created once by the app (`limactl create`), then started at login.
-# The image is Ubuntu's own LTS cloud image, with Docker installed on the first start (about 1½
-# minutes); an image with Docker already in it comes later.
+# The image is Alpine Linux's own cloud image (the one Lima's alpine template pins, by URL and SHA-512),
+# with Docker from Alpine's packages installed on the first start (under a minute, with one reboot Lima
+# makes itself); OpenRC starts it at every boot after, in about 7 seconds.
 base:
-- template:docker-rootful
+- template:_images/alpine-3.23
 vmType: vz
 mountType: virtiofs
 cpus: 4
 memory: 4GiB
 disk: 100GiB
+# containerd is Docker's own, not Lima's.
+containerd:
+  system: false
+  user: false
+provision:
+# host.docker.internal: the Mac, as on Docker Desktop.
+- mode: system
+  script: |
+    #!/bin/sh
+    sed -i 's/host.lima.internal.*/host.lima.internal host.docker.internal/' /etc/hosts
+# Docker from Alpine's packages, started by OpenRC at boot. Its socket belongs to the user's group, so
+# Lima's forward (made as the user) reaches it, as the docker-rootful template's SocketUser does.
+- mode: system
+  script: |
+    #!/bin/sh
+    set -eux
+    if ! command -v dockerd >/dev/null 2>&1; then
+        apk add --no-cache docker
+    fi
+    mkdir -p /etc/docker
+    printf '{"group": "%s", "features": {"cdi": true, "containerd-snapshotter": true}}\n' "$(id -gn {{.User}})" >/etc/docker/daemon.json
+    rc-update add docker default
+    rc-service docker start
+# A start without waits, from the next one on: no boot menu (the image's GRUB waits 10 s for a key no one
+# can press), DHCP without its address probe (the VM is alone on Lima's network), and the clock synced
+# in the background (the VM starts with the Mac's time) rather than before anything else starts.
+- mode: system
+  script: |
+    #!/bin/sh
+    set -eux
+    if grep -q '^GRUB_TIMEOUT=[1-9]' /etc/default/grub; then
+        sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
+        grub-mkconfig -o /boot/grub/grub.cfg
+    fi
+    grep -qx noarp /etc/dhcpcd.conf || echo noarp >>/etc/dhcpcd.conf
+    sed -i 's/^FAST_STARTUP=no$/FAST_STARTUP=yes/' /etc/conf.d/chronyd
+probes:
+- script: |
+    #!/bin/sh
+    set -eux
+    if ! timeout 60 sh -c "until command -v docker >/dev/null 2>&1; do sleep 3; done"; then
+      echo >&2 "docker is not installed yet"
+      exit 1
+    fi
+    if ! timeout 60 sh -c "until [ -S /var/run/docker.sock ]; do sleep 3; done"; then
+      echo >&2 "dockerd is not running"
+      exit 1
+    fi
+  hint: See "/var/log/cloud-init-output.log" and "/var/log/docker.log" in the guest
+hostResolver:
+  hosts:
+    host.docker.internal: host.lima.internal
 # The same paths inside as on the Mac, so the stack's folders and a drive under /Volumes are where
 # the manager and Docker expect them; files written in the VM belong to the user on the Mac.
 mounts:
@@ -282,9 +365,9 @@ mounts:
   writable: true
 - location: "/Volumes"
   writable: true
-# Docker's socket to the Mac (the template's own rule, kept), and every published port to the Mac's
-# network as Docker publishes it: a port the stack binds to 127.0.0.1 stays on this Mac, one it opens
-# to the home network (0.0.0.0) reaches phones and TVs.
+# Docker's socket to the Mac, and every published port to the Mac's network as Docker publishes it:
+# a port the stack binds to 127.0.0.1 stays on this Mac, one it opens to the home network (0.0.0.0)
+# reaches phones and TVs.
 portForwards:
 - guestSocket: "/var/run/docker.sock"
   hostSocket: "{{.Dir}}/sock/docker.sock"
@@ -331,31 +414,50 @@ else
 fi
 
 # ---------------------------------------------------------------- uninstalling
-# One uninstall, whichever is here — never a question of which: Mediagg Server and Mediagg Server Lite,
-# found by their containers' label (app.mediagg.stack) and their folders, default, given (MEDIAGG_STACK_HOME,
-# MEDIAGG_LITE_HOME) or recorded in ~/.mediagg/installed. `--lite` beside `--uninstall` changes nothing: an
-# old command copied from somewhere still works, and means the same.
+# Each edition's own: `--uninstall --lite` (or MEDIAGG_EDITION=lite) removes Mediagg Server Lite and nothing of
+# Mediagg Server's; `--uninstall --full` removes Mediagg Server and nothing of Mediagg Server Lite's; `--all`
+# removes both. Each is found by its containers (Mediagg Server's: the manager and every container labelled
+# app.mediagg.stack; Mediagg Server Lite's: $LITE_NAME) and its settings folders, default, given
+# (MEDIAGG_STACK_HOME, MEDIAGG_LITE_HOME), recorded in ~/.mediagg/installed (home-full=, home-lite=) or as its
+# container has them. An edition's own: its containers, volumes and images (Mediagg Server's also the network),
+# settings folders, login items, helpers, its command (mediagg-server, mediagg-server-lite; the wrapper with sudo
+# where its folder needs it), Finder shortcut, systemd units (Mediagg Server's mediagg-awake),
+# Avahi file and announce state, and its media. A settings folder or media folder on record without an edition
+# (home=, media=) is either's: it goes only when both do.
+#
+# What the two share goes only when nothing of the other edition stays — its container in a Docker here, or
+# its settings folder: on a Mac Mediagg's engine and the Mac app's data, the announce helper, ~/.mediagg/installed
+# (kept as it is while the other stays), and on Linux the question about the Docker Mediagg installed. When the
+# other edition is not here, what is left of it (a login item, a helper) goes too.
+#
+# --uninstall alone: the edition that is here; with both here, a terminal asks which (Mediagg Server Lite,
+# Mediagg Server, or both); without one, or with --yes, it changes nothing and names --lite, --full and --all.
+# --dry-run chooses the same way: it asks which in a terminal, and refuses without one.
 #
 # In this order, each step fine with what is gone already, so a run again finishes what one left:
-#   1. what starts it with the computer or keeps it awake: login items, systemd units;
+#   1. what starts it with the computer or keeps it awake: login items, systemd units, helpers;
 #   2. containers, their volumes, the network, and the images Mediagg pulled — Docker's, and the engine's
 #      through the engine's own socket, never Docker Desktop's;
 #   3. the settings folders (~/.mediagg/server, ~/.mediagg/server-lite; before 0.26 ~/MediaggStack, ~/MediaggLite;
 #      or where the record or a container has them), with the passwords in them, and the media too if you said so;
-#   4. on a Mac, Mediagg's engine: its VM, stopped and deleted, and ~/.mediagg-engine with every image;
-#      the Mac app's own data; then ~/.mediagg/installed, last;
-#   5. what was removed and what was kept, with full paths.
+#   4. with nothing of either edition left: on a Mac, Mediagg's engine — its VM, stopped and deleted, and
+#      ~/.mediagg-engine with every image — and the Mac app's own data; then ~/.mediagg/installed, last;
+#   5. what was removed and what was kept, with full paths, and the other edition when it stays.
 #
 # Questions, all asked before anything is removed, and only in a terminal that can answer (/dev/tty):
-#   - "Delete your films, series and music in <paths> too?" — No unless you answer y;
-#   - on Linux, only when the record says Mediagg installed Docker: "Docker was installed by Mediagg.
-#     Remove it too?" — No unless you answer y. Docker Desktop, or a Docker you installed, is never touched.
+#   - with both editions here and none given: "Uninstall which?" — 1, 2 or 3, no default;
+#   - "Delete your films, series and music in <paths> too?" (the edition's own media) — No unless you answer y;
+#   - on Linux, only when the record says Mediagg installed Docker and nothing of either edition stays:
+#     "Docker was installed by Mediagg, and nothing else uses it. Remove it too?" — No unless you answer y. Never asked
+#     while Docker has any container that is not Mediagg's (they are named, and Docker kept). Docker Desktop, or a
+#     Docker you installed, is never touched.
 # No terminal (a pipe without /dev/tty, a script, the Mac app) or --yes: no questions, their defaults —
-# everything removed, media kept. --delete-media deletes the media Mediagg made too. Folders you already
+# the edition removed, media kept; with both here, an edition must be given. --delete-media deletes the media Mediagg made too. Folders you already
 # had and added — Lite's films, series and music folders, a media folder a change left behind
-# (/data/library/previous), the full stack's existing folders — are never deleted, whatever the answers.
+# (/data/library/previous), the full stack's existing folders — are never deleted, whatever the answers; nor
+# is anything of the edition that stays, or inside it.
 # On Linux sudo is asked once, only when something needs it; without it, what can be is removed and the
-# rest named. --dry-run prints all of it, asks nothing and changes nothing.
+# rest named. --dry-run prints all of it, asks nothing but which edition, and changes nothing.
 manifest="$HOME/.mediagg/installed"
 # record KEY VALUE: one line of what this installer put on the computer, for --uninstall to find.
 record() {
@@ -378,7 +480,7 @@ record_only() {
 recorded_engine() { recorded engine | grep -x -e mediagg -e docker | tail -1 || true; }
 # ---------------------------------------------------------------- where each edition's settings are
 # Never assumed: given; else where an install here has them — the record (home-full=, home-lite=, from 0.26), the
-# folder an install before 0.26 used (~/MediaggStack, ~/MediaggLite) when it is there; else, for a new install,
+# folder an install before 0.26 used (~/MediaggStack, ~/MediaggLite) when a server is set up in it; else, for a new install,
 # 0.26's: ~/.mediagg/server and ~/.mediagg/server-lite. Once Docker answers, a container here says it for good
 # (home_from_container): Lite's /data, the full stack's STACK_HOME.
 STACK_HOME_OLD="$HOME/MediaggStack"
@@ -392,9 +494,11 @@ home_of() { # full|lite
         set -- "$LITE_HOME_GIVEN" home-lite "$LITE_HOME_OLD" "$LITE_HOME_NEW"
     fi
     if [ -n "$1" ]; then printf '%s' "$1" && return 0; fi
+    # A folder on record, or from before 0.26, counts only while a server is set up in it (manager/): one an
+    # uninstall left behind, holding only media it kept, is not an install, and a new one goes in 0.26's place.
     r="$(recorded "$2" | tail -1)"
-    if [ -n "$r" ] && [ -d "$r" ]; then printf '%s' "$r" && return 0; fi
-    if [ -d "$3" ]; then printf '%s' "$3" && return 0; fi
+    if [ -n "$r" ] && [ -d "$r/manager" ]; then printf '%s' "$r" && return 0; fi
+    if [ -d "$3/manager" ]; then printf '%s' "$3" && return 0; fi
     printf '%s' "$4"
 }
 STACK_HOME="$(home_of full)"
@@ -436,6 +540,28 @@ helper_names() { # true for a new install's names, false for those before 0.26
     fi
 }
 helper_names false
+# ---------------------------------------------------------------- each edition's own command
+# mediagg-server (Mediagg Server only) and mediagg-server-lite (Mediagg Server Lite only), each with status, start,
+# stop, update and uninstall, so one edition's command can never act on the other. In $COMMAND_BIN, a two-line
+# wrapper, written with sudo where that folder needs it, which only runs command.sh in the user's own
+# ~/.mediagg/commands/<name>/ — beside a copy of this script, kept there, so every run after (an update, Lite's
+# Update button) refreshes both without sudo. Offered once, at the end of a first install in a terminal (Linux:
+# added without asking); declined is on record (command-lite=declined) and not asked again. --add-command adds
+# it later. On record as command-lite= / command-full=, for --uninstall. MEDIAGG_COMMAND_BIN is for test-install.sh.
+COMMAND_BIN="${MEDIAGG_COMMAND_BIN:-/usr/local/bin}"
+COMMAND_MARK=MediaggCommand
+INSTALLER_URL="${MEDIAGG_INSTALLER_URL:-https://mediagg.app/install.sh}"
+command_name() { if [ "$1" = lite ]; then printf mediagg-server-lite; else printf mediagg-server; fi; } # lite|full
+command_dir() { printf '%s/.mediagg/commands/%s' "$HOME" "$(command_name "$1")"; }
+command_path() { printf '%s/%s' "$COMMAND_BIN" "$(command_name "$1")"; }
+product_of() { if [ "$1" = lite ]; then printf 'Mediagg Server Lite'; else printf 'Mediagg Server'; fi; }
+flag_of() { if [ "$1" = lite ]; then printf -- --lite; else printf -- --full; fi; }
+# The command on record and there, this script's: its path.
+command_installed() {
+    p="$(recorded "command-$1" | tail -1)"
+    case "$p" in /*) ;; *) return 1 ;; esac
+    grep -q "$COMMAND_MARK" "$p" 2>/dev/null && printf '%s' "$p"
+}
 # ---------------------------------------------------------------- announcing on the network
 # DNS-SD, so the apps find the server at once on any port (PROTOCOL.md, Discovery): `_mediagg._tcp`, the
 # manager's port, the instance named as /api/hello `name` says, TXT id= and edition=full|lite. Multicast
@@ -733,6 +859,27 @@ remove_docker_linux() {
     for user in $(recorded docker-group); do $SUDO gpasswd -d "$user" docker >/dev/null 2>&1 || true; done
 }
 
+# With both editions here and none given: which one [1] (Uninstall, Stop, Start) — asked in a terminal, 1, 2 or
+# 3, no default; sets chosen (lite, full or all). Returns 1 with no answer, 2 without a terminal or with --yes.
+ask_which() {
+    chosen=""
+    if [ "$yes" = true ] || ! { : </dev/tty; } 2>/dev/null; then return 2; fi
+    { question "Both Mediagg Server and Mediagg Server Lite are on this computer. $1 which?" &&
+        printf '  1  %s\n  2  %s\n  3  %s\n' "Mediagg Server Lite" "Mediagg Server" "Both"; } 2>/dev/null >/dev/tty
+    while [ -z "$chosen" ]; do
+        printf '> ' 2>/dev/null >/dev/tty
+        read -r answer 2>/dev/null </dev/tty || return 1
+        case "$answer" in
+            1) chosen=lite ;;
+            2) chosen=full ;;
+            3) chosen=all ;;
+        esac
+    done
+}
+both_here_refused() { # verb (uninstall, stop, start)
+    fail "Both Mediagg Server and Mediagg Server Lite are on this computer. Give which to $1: --lite for Mediagg Server Lite, --full for Mediagg Server, or --all for both. Nothing was changed."
+}
+
 uninstall_everything() {
     interactive=false
     if [ "$dry_run" = false ] && [ "$yes" = false ] && { : </dev/tty; } 2>/dev/null; then interactive=true; fi
@@ -749,6 +896,9 @@ uninstall_everything() {
             [ -d "$home" ] && [ -n "$(find "$home" ! -user "$(id -u)" -print 2>/dev/null | head -1)" ] && echo root
         done | grep -q root; then need_sudo=true; fi
         if [ -n "$(recorded docker)" ]; then need_sudo=true; fi
+        for c in "$(command_path lite)" "$(command_path full)"; do
+            if [ -e "$c" ] && [ ! -w "$(dirname "$c")" ]; then need_sudo=true; fi
+        done
         if [ "$need_sudo" = true ]; then
             if [ "$interactive" = true ] && say "Removing Mediagg Server needs sudo for some of it." && sudo -v </dev/tty; then
                 :
@@ -791,39 +941,76 @@ uninstall_everything() {
     engine_docker() { DOCKER_HOST="unix://$engine_socket" DOCKER_CONFIG="$engine_home/_docker" docker "$@"; }
     answers() { "$1" version --format '{{.Server.Version}}' >/dev/null 2>&1; }
 
-    homes="$(lines "$STACK_HOME" "$LITE_HOME" "$(recorded home)" "$(recorded home-full)" "$(recorded home-lite)" \
-        "$STACK_HOME_OLD" "$LITE_HOME_OLD" "$STACK_HOME_NEW" "$LITE_HOME_NEW")"
-    homes_here="$(printf '%s\n' "$homes" | while IFS= read -r h; do if [ -n "$h" ] && [ -d "$h" ]; then printf '%s\n' "$h"; fi; done)"
-    added=""
+    # Lines of stdin that are folders here; that are there at all.
+    dirs_only() { while IFS= read -r h; do if [ -n "$h" ] && [ -d "$h" ]; then printf '%s\n' "$h"; fi; done; }
+    exists_only() { while IFS= read -r f; do if [ -n "$f" ] && [ -e "$f" ]; then printf '%s\n' "$f"; fi; done; }
+    # Lines of stdin as real paths, once each; and the lines of [1] that are not in [2], real paths compared.
+    canon_lines() { grep . | while IFS= read -r p; do canonical "$p"; done | awk '!seen[$0]++' || true; }
+    without() {
+        others="$(printf '%s\n' "$2" | canon_lines)"
+        printf '%s\n' "$1" | grep . | while IFS= read -r p; do
+            if [ -z "$others" ] || ! printf '%s\n' "$others" | grep -qxF "$(canonical "$p")"; then printf '%s\n' "$p"; fi
+        done || true
+    }
+    # [2] when [1] is true: what goes, by edition.
+    if_go() { if [ "$1" = true ]; then printf '%s\n' "$2"; fi; }
+
+    # Each edition's settings folders: by name, given, on record (home-full=, home-lite=) or as its container has
+    # them (below). One on record without an edition (home=, before 0.26) is either's.
+    full_homes="$(lines "$STACK_HOME" "$(recorded home-full)" "$STACK_HOME_OLD" "$STACK_HOME_NEW")"
+    lite_homes="$(lines "$LITE_HOME" "$(recorded home-lite)" "$LITE_HOME_OLD" "$LITE_HOME_NEW")"
+    homes_here="$(lines "$full_homes" "$lite_homes" "$(recorded home)" | dirs_only)"
+    full_added="" lite_added="" shared_added=""
     if [ "$OS" = macos ]; then
-        for item in app.mediagg.arrstack app.mediagg.arrstack.awake "$LITE_LOGIN_AGENT_OLD" "$LITE_LOGIN_AGENT_NEW" "$LITE_UPDATE_AGENT_OLD" "$LITE_UPDATE_AGENT_NEW" \
-            app.mediagg.bonjour "$LITE_BONJOUR_AGENT_OLD" "$LITE_BONJOUR_AGENT_NEW" app.mediagg.engine $(recorded launchagent); do
-            if [ -f "$agents/$item.plist" ]; then added="$added $item"; fi
+        for item in app.mediagg.arrstack app.mediagg.arrstack.awake app.mediagg.bonjour; do
+            if [ -f "$agents/$item.plist" ]; then full_added="$full_added $item"; fi
         done
-        added="$(lines $added | tr '\n' ' ')"
+        for item in "$LITE_LOGIN_AGENT_OLD" "$LITE_LOGIN_AGENT_NEW" "$LITE_UPDATE_AGENT_OLD" "$LITE_UPDATE_AGENT_NEW" "$LITE_BONJOUR_AGENT_OLD" "$LITE_BONJOUR_AGENT_NEW"; do
+            if [ -f "$agents/$item.plist" ]; then lite_added="$lite_added $item"; fi
+        done
+        # Mediagg's engine's, and any other on record: the two editions'.
+        for item in app.mediagg.engine $(recorded launchagent); do
+            case " $full_added $lite_added " in *" $item "*) continue ;; esac
+            if [ -f "$agents/$item.plist" ]; then shared_added="$shared_added $item"; fi
+        done
     fi
-    # The shortcuts that open the dashboard (~/Applications/Mediagg Server.app), only those this script made.
-    shortcuts="$(lines "$HOME/Applications/Mediagg Server.app" "$HOME/Applications/Mediagg Server Lite.app" "$(recorded shortcut)" |
+    # The shortcuts that open the dashboard (~/Applications/Mediagg Server.app, Mediagg Server Lite.app), only
+    # those this script made.
+    ours() {
         while IFS= read -r app; do
-            if [ "$OS" = macos ] && grep -q "<key>MediaggShortcut</key>" "$app/Contents/Info.plist" 2>/dev/null; then printf '%s\n' "$app"; fi
-        done)"
-    # What announces on the network: the helper and its state beside the record, Avahi's service files.
-    announce_gone="$(lines "$HOME/.mediagg/announce.sh" "$HOME/.mediagg/$FULL_BONJOUR_APP_OLD.app" "$HOME/.mediagg/$FULL_BONJOUR_APP_NEW.app" \
-        "$HOME/.mediagg/$LITE_BONJOUR_APP_OLD.app" "$HOME/.mediagg/$LITE_BONJOUR_APP_NEW.app" "$HOME/.mediagg/announce.state" "$HOME/.mediagg/announce-lite.state" \
-        "$(recorded announce-file)" "$(recorded announce-state)" | while IFS= read -r f; do if [ -e "$f" ]; then printf '%s\n' "$f"; fi; done)"
-    avahi_gone="$(lines "$AVAHI_SERVICES/mediagg.service" "$AVAHI_SERVICES/mediagg-lite.service" "$(recorded avahi-service)" |
-        while IFS= read -r f; do if [ -e "$f" ] && grep -q '_mediagg._tcp' "$f" 2>/dev/null; then printf '%s\n' "$f"; fi; done)"
-    # Lite's update from its page: the helper, its app on a Mac, and on Linux its crontab line.
-    update_gone="$(lines "$LITE_UPDATE_SCRIPT_OLD" "$LITE_UPDATE_SCRIPT_NEW" "$HOME/.mediagg/$LITE_UPDATE_APP_OLD.app" "$HOME/.mediagg/$LITE_UPDATE_APP_NEW.app" "$(recorded lite-update-script)" |
-        while IFS= read -r f; do if [ -e "$f" ]; then printf '%s\n' "$f"; fi; done)"
-    cron_gone=false
-    if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -qF -e "$LITE_UPDATE_CRON_OLD" -e "$LITE_UPDATE_CRON_NEW"; then cron_gone=true; fi
-    units=""
+            if [ "$OS" = macos ] && [ -n "$app" ] && grep -q "<key>MediaggShortcut</key>" "$app/Contents/Info.plist" 2>/dev/null; then printf '%s\n' "$app"; fi
+        done
+    }
+    full_shortcuts="$(lines "$HOME/Applications/Mediagg Server.app" "$(recorded shortcut | grep '/Mediagg Server\.app$' || true)" | ours)"
+    lite_shortcuts="$(lines "$HOME/Applications/Mediagg Server Lite.app" "$(recorded shortcut | grep '/Mediagg Server Lite\.app$' || true)" | ours)"
+    shared_shortcuts="$(recorded shortcut | grep -v -e '/Mediagg Server\.app$' -e '/Mediagg Server Lite\.app$' | ours || true)"
+    # What announces on the network: each edition's helper app and state, the script both run, Avahi's files.
+    full_announce="$(lines "$HOME/.mediagg/$FULL_BONJOUR_APP_OLD.app" "$HOME/.mediagg/$FULL_BONJOUR_APP_NEW.app" "$HOME/.mediagg/announce.state" \
+        "$(recorded announce-state | grep -v -- '-lite\.state$' || true)" | exists_only)"
+    lite_announce="$(lines "$HOME/.mediagg/$LITE_BONJOUR_APP_OLD.app" "$HOME/.mediagg/$LITE_BONJOUR_APP_NEW.app" "$HOME/.mediagg/announce-lite.state" \
+        "$(recorded announce-state | grep -- '-lite\.state$' || true)" | exists_only)"
+    shared_announce="$(lines "$HOME/.mediagg/announce.sh" "$(recorded announce-file)" | exists_only)"
+    avahi_ours() { while IFS= read -r f; do if [ -n "$f" ] && [ -e "$f" ] && grep -q '_mediagg._tcp' "$f" 2>/dev/null; then printf '%s\n' "$f"; fi; done; }
+    full_avahi="$(lines "$AVAHI_SERVICES/mediagg.service" "$(recorded avahi-service | grep -v -- '-lite\.service$' || true)" | avahi_ours)"
+    lite_avahi="$(lines "$AVAHI_SERVICES/mediagg-lite.service" "$(recorded avahi-service | grep -- '-lite\.service$' || true)" | avahi_ours)"
+    # Mediagg Server Lite's update from its page: the helper, its app on a Mac, and on Linux its crontab line.
+    lite_update="$(lines "$LITE_UPDATE_SCRIPT_OLD" "$LITE_UPDATE_SCRIPT_NEW" "$HOME/.mediagg/$LITE_UPDATE_APP_OLD.app" "$HOME/.mediagg/$LITE_UPDATE_APP_NEW.app" "$(recorded lite-update-script)" | exists_only)"
+    lite_cron=false
+    if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -qF -e "$LITE_UPDATE_CRON_OLD" -e "$LITE_UPDATE_CRON_NEW"; then lite_cron=true; fi
+    # Each edition's command (mediagg-server-lite, mediagg-server): the wrapper, only one this script wrote, and
+    # its folder in ~/.mediagg/commands with the kept install script.
+    ours_command() { while IFS= read -r f; do if [ -n "$f" ] && grep -q "$COMMAND_MARK" "$f" 2>/dev/null; then printf '%s\n' "$f"; fi; done; }
+    full_command="$(lines "$(recorded command-full | grep '^/' || true)" "$(command_path full)" | ours_command)"
+    lite_command="$(lines "$(recorded command-lite | grep '^/' || true)" "$(command_path lite)" | ours_command)"
+    full_command_dir="$(printf '%s\n' "$(command_dir full)" | dirs_only)"
+    lite_command_dir="$(printf '%s\n' "$(command_dir lite)" | dirs_only)"
+    # Mediagg Server's: keeping the computer awake.
+    full_units=""
     if [ "$OS" = linux ]; then
         for unit in mediagg-awake.path mediagg-awake.service $(recorded systemd); do
-            if [ -f "/etc/systemd/system/$unit" ]; then units="$units $unit"; fi
+            if [ -f "/etc/systemd/system/$unit" ]; then full_units="$full_units $unit"; fi
         done
-        units="$(lines $units | tr '\n' ' ')"
+        full_units="$(lines $full_units | tr '\n' ' ')"
     fi
 
     # Docker Desktop not running, when it may hold Mediagg's containers: they would come back the next time
@@ -853,42 +1040,52 @@ uninstall_everything() {
     elif [ "$OS" = linux ] && [ "$dry_run" = false ] && command -v docker >/dev/null 2>&1 && ! answers own_docker; then
         $SUDO systemctl start docker >/dev/null 2>&1 || true
     fi
+    quit_desktop() { if [ "$started_desktop" = true ]; then osascript -e 'quit app "Docker"' >/dev/null 2>&1 || true; fi; }
     # The engine's VM stopped: its containers go with it, and nothing in it is read.
     dockers=""
     if answers own_docker; then dockers="own"; fi
     if [ "$engine_there" = true ] && [ -S "$engine_socket" ] && answers engine_docker; then dockers="$dockers engine"; fi
 
-    media_list="$(recorded media)"
     keep_list="$(recorded existing)"
     mount_list="$(recorded mount-lite; recorded mount-full)"
-    own_containers=""
-    engine_containers=""
-    own_images=""
-    in_progress=0
+    lite_media="$(recorded media-lite)"
+    full_media="$(recorded media-full)"
+    own_full="" own_lite="" engine_full="" engine_lite="" own_full_images="" own_lite_images=""
+    lite_container_homes="" full_container_homes=""
+    in_progress_all=0 in_progress_lite=0 in_progress_full=0
     for d in $dockers; do
         dk="${d}_docker"
-        names="$($dk ps -a --filter label=app.mediagg.stack --format '{{.Names}}' 2>/dev/null || true)"
-        for name in "$NAME" "$LITE_NAME"; do
-            if $dk inspect -f '{{.Id}}' "$name" >/dev/null 2>&1; then names="$names
-$name"; fi
-        done
-        names="$(lines $names)"
-        [ -n "$names" ] || continue
-        images=""
-        for name in $names; do
-            images="$images
+        # Mediagg Server's: the manager and every container labelled app.mediagg.stack; Mediagg Server Lite's: its one.
+        full_names="$($dk ps -a --filter label=app.mediagg.stack --format '{{.Names}}' 2>/dev/null || true)"
+        if $dk inspect -f '{{.Id}}' "$NAME" >/dev/null 2>&1; then full_names="$full_names
+$NAME"; fi
+        full_names="$(lines $full_names | grep -vxF "$LITE_NAME" || true)"
+        lite_names=""
+        if $dk inspect -f '{{.Id}}' "$LITE_NAME" >/dev/null 2>&1; then lite_names="$LITE_NAME"; fi
+        [ -n "$full_names$lite_names" ] || continue
+        full_images=""
+        for name in $full_names; do
+            full_images="$full_images
 $($dk inspect -f '{{.Config.Image}}' "$name" 2>/dev/null || true)"
         done
-        if [ "$d" = own ]; then own_containers="$names" && own_images="$(lines "$images" "$IMAGE" "$LITE_IMAGE")"; else engine_containers="$names"; fi
+        lite_images=""
+        if [ -n "$lite_names" ]; then lite_images="$($dk inspect -f '{{.Config.Image}}' "$LITE_NAME" 2>/dev/null || true)"; fi
+        if [ "$d" = own ]; then
+            own_full="$full_names" own_lite="$lite_names"
+            own_full_images="$(lines "$full_images" "$IMAGE")" own_lite_images="$(lines "$lite_images" "$LITE_IMAGE")"
+        else
+            engine_full="$full_names" engine_lite="$lite_names"
+        fi
         # Lite's folders, as its container has them: the media folder at /data/media; folders of yours
         # under /data/library — films, series, music, a media folder a change left behind — and in HOST_PATHS.
         mounts="$($dk inspect -f '{{range .Mounts}}{{.Destination}}={{.Source}}{{"\n"}}{{end}}' "$LITE_NAME" 2>/dev/null || true)"
         # Each server's settings folder, as its container has it: Lite's /data, the full stack's STACK_HOME.
-        container_homes="${container_homes:-}
-$(printf '%s\n' "$mounts" | sed -n 's#^/data=##p')
+        lite_container_homes="$lite_container_homes
+$(printf '%s\n' "$mounts" | sed -n 's#^/data=##p')"
+        full_container_homes="$full_container_homes
 $($dk inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" 2>/dev/null | sed -n 's/^STACK_HOME=//p' || true)"
         host_paths="$($dk inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$LITE_NAME" 2>/dev/null | sed -n 's/^HOST_PATHS=//p' | tr ';' '\n' || true)"
-        media_list="$media_list
+        lite_media="$lite_media
 $(printf '%s\n%s\n' "$mounts" "$host_paths" | sed -n 's#^/data/media=##p')"
         keep_list="$keep_list
 $(printf '%s\n%s\n' "$mounts" "$host_paths" | sed -n '/^\/data\/library\/place=/d; /^\/data\/library\/other=/d; s#^/data/library/[^=]*=##p')"
@@ -898,37 +1095,146 @@ $(printf '%s\n%s\n' "$mounts" "$host_paths" | sed -n 's#^/data/library/place=##p
 $($dk inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$NAME" 2>/dev/null | sed -n 's/^MOUNT_LOCATION=//p' || true)"
         # Downloads under way, from qBittorrent itself, when it can be asked.
         # The passwords: in secrets.json for an install from 0.26 on, in the settings file before.
-        if printf '%s\n' "$names" | grep -qxF "$LITE_NAME"; then
+        n_lite=0 n_full=0
+        if [ -n "$lite_names" ]; then
             state_text="$($dk exec "$LITE_NAME" cat /data/manager/state.json /data/secrets.json 2>/dev/null || true)"
-            qbit="$LITE_NAME"
-        else
+            if [ -n "$state_text" ]; then
+                user="$(printf '%s\n' "$state_text" | json_string username)"
+                pass="$(printf '%s\n' "$state_text" | json_string qbittorrentPassword)"
+                if [ -z "$pass" ]; then pass="$(printf '%s\n' "$state_text" | json_string password)"; fi
+                n_lite="$(downloading "$dk" "$LITE_NAME" "$user" "$pass" || true)"
+            fi
+        fi
+        qbit="$(printf '%s\n' "$full_names" | grep qbittorrent | head -1 || true)"
+        if [ -n "$qbit" ]; then
             state_text="$(cat "$STACK_HOME/manager/state.json" "$STACK_HOME/secrets.json" 2>/dev/null || true)"
-            qbit="$(printf '%s\n' "$names" | grep qbittorrent | head -1 || true)"
+            if [ -n "$state_text" ]; then
+                user="$(printf '%s\n' "$state_text" | json_string username)"
+                pass="$(printf '%s\n' "$state_text" | json_string qbittorrentPassword)"
+                if [ -z "$pass" ]; then pass="$(printf '%s\n' "$state_text" | json_string password)"; fi
+                n_full="$(downloading "$dk" "$qbit" "$user" "$pass" || true)"
+            fi
         fi
-        if [ -n "$qbit" ] && [ -n "$state_text" ]; then
-            user="$(printf '%s\n' "$state_text" | json_string username)"
-            pass="$(printf '%s\n' "$state_text" | json_string qbittorrentPassword)"
-            if [ -z "$pass" ]; then pass="$(printf '%s\n' "$state_text" | json_string password)"; fi
-            n="$(downloading "$dk" "$qbit" "$user" "$pass" || true)"
-            in_progress=$((in_progress + ${n:-0}))
-        fi
+        in_progress_lite=$((in_progress_lite + ${n_lite:-0}))
+        in_progress_full=$((in_progress_full + ${n_full:-0}))
+        # Both editions together, as one: one qBittorrent asked in each Docker.
+        if [ -n "$lite_names" ]; then in_progress_all=$((in_progress_all + ${n_lite:-0})); else in_progress_all=$((in_progress_all + ${n_full:-0})); fi
     done
-    # The settings folders the containers have, beside those found by name.
-    homes_here="$(lines "$homes_here" "$(printf '%s\n' "${container_homes:-}" | while IFS= read -r h; do if [ -n "$h" ] && [ -d "$h" ]; then printf '%s\n' "$h"; fi; done)")"
+    # Each edition's settings folders here, the containers' beside those found by name; and those either's.
+    lite_homes_here="$(lines "$lite_homes" "$lite_container_homes" | dirs_only)"
+    full_homes_here="$(lines "$full_homes" "$full_container_homes" | dirs_only)"
+    either_homes_here="$(lines "$(recorded home)" | dirs_only)"
+    either_homes_here="$(without "$(without "$either_homes_here" "$lite_homes_here")" "$full_homes_here")"
+    # Each one's media folders: in its settings folders, and as their settings say; those on record without an
+    # edition (media=) are either's.
+    media_in() {
+        while IFS= read -r home; do
+            [ -n "$home" ] || continue
+            if [ -d "$home/media" ]; then printf '%s\n' "$home/media"; fi
+            if [ -f "$home/manager/state.json" ]; then sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$home/manager/state.json" 2>/dev/null | head -1; fi
+        done
+    }
+    lite_media="$(lines "$lite_media" "$(printf '%s\n' "$lite_homes_here" | media_in)" | canon_lines)"
+    full_media="$(lines "$full_media" "$(printf '%s\n' "$full_homes_here" | media_in)" | canon_lines)"
+    either_media="$(lines "$(recorded media)" "$(printf '%s\n' "$either_homes_here" | media_in)" | canon_lines)"
+    either_media="$(without "$(without "$either_media" "$lite_media")" "$full_media")"
+
+    # ---- which: the edition given, or the one here; both here, a terminal asks
+    lite_here=false
+    full_here=false
+    # A settings folder counts once it is one: the manager's folder in it (an empty folder of that name does not).
+    set_up_in() { printf '%s\n' "$1" | while IFS= read -r h; do if [ -n "$h" ] && [ -d "$h/manager" ]; then echo "$h"; fi; done; }
+    if [ -n "$own_lite$engine_lite$(set_up_in "$lite_homes_here")" ]; then lite_here=true; fi
+    if [ -n "$own_full$engine_full$(set_up_in "$full_homes_here")" ]; then full_here=true; fi
+    chosen="$uninstall_edition"
+    if [ -z "$chosen" ]; then
+        if [ "$lite_here" = true ] && [ "$full_here" = true ]; then
+            asked=0
+            ask_which Uninstall || asked=$?
+            if [ "$asked" = 1 ]; then quit_desktop && fail "No answer: nothing was changed."; fi
+            if [ "$asked" = 2 ]; then quit_desktop && both_here_refused uninstall; fi
+        elif [ "$lite_here" = true ]; then
+            chosen=lite
+        elif [ "$full_here" = true ]; then
+            chosen=full
+        else
+            chosen=all
+        fi
+    fi
+    go_lite=false
+    go_full=false
+    case "$chosen" in
+        lite) go_lite=true ;;
+        full) go_full=true ;;
+        *) go_lite=true go_full=true ;;
+    esac
+    # The other edition not here: what is left of it goes too, and what the two share.
+    if [ "$go_lite" = true ] && [ "$full_here" = false ]; then go_full=true; fi
+    if [ "$go_full" = true ] && [ "$lite_here" = false ]; then go_lite=true; fi
+    shared_go=false
+    if [ "$go_lite" = true ] && [ "$go_full" = true ]; then shared_go=true; fi
+    case "$chosen" in
+        lite) title="Mediagg Server Lite" ;;
+        full) title="Mediagg Server" ;;
+        *)
+            if [ "$lite_here" = true ] && [ "$full_here" = true ]; then
+                title="Mediagg Server and Mediagg Server Lite"
+            elif [ "$lite_here" = true ]; then
+                title="Mediagg Server Lite"
+            else
+                title="Mediagg Server"
+            fi
+            ;;
+    esac
+    # The edition that stays, and its folders and media: never touched, nor anything inside them.
+    stays_name=""
+    stays=""
+    if [ "$go_full" = false ]; then
+        stays_name="Mediagg Server"
+        stays="$(lines "$full_homes_here" "$full_media" "$either_homes_here" "$either_media")"
+    elif [ "$go_lite" = false ]; then
+        stays_name="Mediagg Server Lite"
+        stays="$(lines "$lite_homes_here" "$lite_media" "$either_homes_here" "$either_media")"
+    fi
+    stays="$(printf '%s\n' "$stays" | grep . | while IFS= read -r k; do printf '%s\n' "$k"; canonical "$k"; done | awk '!seen[$0]++' || true)"
+    in_stays() { [ -n "$stays" ] && printf '%s\n' "$stays" | grep -qxF "$1"; }
+
+    # What goes: the edition's own, and what the two share when both go.
+    added="$(lines $(if_go "$go_full" "$full_added") $(if_go "$go_lite" "$lite_added") $(if_go "$shared_go" "$shared_added") | tr '\n' ' ')"
+    shortcuts="$(lines "$(if_go "$go_full" "$full_shortcuts")" "$(if_go "$go_lite" "$lite_shortcuts")" "$(if_go "$shared_go" "$shared_shortcuts")")"
+    announce_gone="$(lines "$(if_go "$go_full" "$full_announce")" "$(if_go "$go_lite" "$lite_announce")" "$(if_go "$shared_go" "$shared_announce")")"
+    avahi_gone="$(lines "$(if_go "$go_full" "$full_avahi")" "$(if_go "$go_lite" "$lite_avahi")")"
+    update_gone="$(lines "$(if_go "$go_lite" "$lite_update")" "$(if_go "$go_lite" "$lite_command_dir")" "$(if_go "$go_full" "$full_command_dir")")"
+    commands_gone="$(lines "$(if_go "$go_lite" "$lite_command")" "$(if_go "$go_full" "$full_command")")"
+    cron_gone=false
+    if [ "$go_lite" = true ]; then cron_gone="$lite_cron"; fi
+    units=""
+    if [ "$go_full" = true ]; then units="$full_units"; fi
+    homes_here="$(lines "$(if_go "$go_full" "$full_homes_here")" "$(if_go "$go_lite" "$lite_homes_here")" "$(if_go "$shared_go" "$either_homes_here")")"
+    own_containers="$(lines $(if_go "$go_full" "$own_full") $(if_go "$go_lite" "$own_lite"))"
+    engine_containers="$(lines $(if_go "$go_full" "$engine_full") $(if_go "$go_lite" "$engine_lite"))"
+    own_images="$(lines $(if_go "$go_full" "$own_full_images") $(if_go "$go_lite" "$own_lite_images"))"
+    if [ "$shared_go" = true ]; then
+        in_progress="$in_progress_all"
+    elif [ "$go_lite" = true ]; then
+        in_progress="$in_progress_lite"
+    else
+        in_progress="$in_progress_full"
+    fi
+    media_list="$(lines "$(if_go "$go_full" "$full_media")" "$(if_go "$go_lite" "$lite_media")" "$(if_go "$shared_go" "$either_media")")"
+    engine_go=false
+    if [ "$engine_there" = true ] && [ "$shared_go" = true ]; then engine_go=true; fi
+
     while IFS= read -r home; do
         [ -n "$home" ] || continue
-        if [ -d "$home/media" ]; then media_list="$media_list
-$home/media"; fi
         if [ -f "$home/manager/state.json" ]; then
-            media_list="$media_list
-$(sed -n 's/.*"mediaFolder": "\(.*\)".*/\1/p' "$home/manager/state.json" 2>/dev/null | head -1)"
             keep_list="$keep_list
 $(existing_in "$home/manager/state.json")"
         fi
     done <<EOF
 $homes_here
 EOF
-    keep_list="$(lines "$(printf '%s\n' "$keep_list" | grep . | while IFS= read -r k; do printf '%s\n' "$k"; canonical "$k"; done)")"
+    keep_list="$(lines "$(printf '%s\n%s\n' "$keep_list" "$stays" | grep . | while IFS= read -r k; do printf '%s\n' "$k"; canonical "$k"; done)")"
     mount_list="$(lines "$(printf '%s\n' "$mount_list" | grep . | while IFS= read -r k; do printf '%s\n' "$k"; canonical "$k"; done)")"
     # A media folder is one Mediagg made: never your home folder, never one of yours, never inside one.
     media_list="$(printf '%s\n' "$media_list" | grep . | while IFS= read -r m; do
@@ -936,14 +1242,19 @@ EOF
         if [ -d "$c" ] && deletable "$c"; then printf '%s\n' "$c"; fi
     done | awk '!seen[$0]++')"
 
-    if [ -z "$homes_here$own_containers$engine_containers$added$units$shortcuts" ] && [ "$engine_there" = false ] &&
-        [ ! -d "$app_data" ] && [ ! -f "$manifest" ]; then
-        say "Nothing of Mediagg Server's is on this computer."
+    if [ -z "$homes_here$own_containers$engine_containers$added$units$shortcuts$commands_gone" ] && [ "$engine_go" = false ] &&
+        { [ "$shared_go" = false ] || { [ ! -d "$app_data" ] && [ ! -f "$manifest" ]; }; }; then
+        quit_desktop
+        say "Nothing of $title's is on this computer."
         exit 0
     fi
 
     # ---- the plan, and the questions, before anything is removed
-    say "Uninstalling Mediagg Server — everything it put on this computer:"
+    if [ "$go_lite" = true ] && [ "$go_full" = true ] && [ "$lite_here" = true ] && [ "$full_here" = true ]; then
+        say "Uninstalling $title — everything they put on this computer:"
+    else
+        say "Uninstalling $title — everything it put on this computer:"
+    fi
     if [ -n "$homes_here" ]; then printf '%s\n' "$homes_here" | while IFS= read -r home; do
         printf '  Found: %s\n' "$home"
         # Where its passwords are, whole: secrets.json (0.26 on), or the settings file.
@@ -956,7 +1267,7 @@ EOF
     if [ -n "$own_containers$engine_containers" ]; then
         printf '  Found: containers %s\n' "$(lines $own_containers $engine_containers | paste -sd, - | sed 's/,/, /g')"
     fi
-    if [ "$engine_there" = true ]; then printf "  Found: Mediagg's engine, in %s\n" "$engine_home"; fi
+    if [ "$engine_go" = true ]; then printf "  Found: Mediagg's engine, in %s\n" "$engine_home"; fi
     if [ "$in_progress" -gt 0 ]; then say "$in_progress downloads in progress will stop."; fi
     if [ -n "$media_list" ]; then printf '%s\n' "$media_list" | while IFS= read -r m; do printf '  Media folder: %s\n' "$m"; done; fi
 
@@ -967,15 +1278,23 @@ EOF
     fi
     remove_docker=false
     docker_by_mediagg=false
-    if [ "$OS" = linux ] && [ "$(recorded docker | tail -1)" = installed-by-mediagg ] && command -v docker >/dev/null 2>&1; then
+    if [ "$OS" = linux ] && [ "$shared_go" = true ] && [ "$(recorded docker | tail -1)" = installed-by-mediagg ] && command -v docker >/dev/null 2>&1; then
         docker_by_mediagg=true
-        if [ "$interactive" = true ] && ask "Docker was installed by Mediagg. Remove it too?"; then remove_docker=true; fi
+        # Removing Docker removes every container and image in it. With anything not Mediagg's in it — a monitor,
+        # another app — it is never offered: what else uses it is named instead.
+        docker_others="$(own_docker ps -a --format '{{.Names}}' 2>/dev/null | grep -vxF "$(lines $own_containers "$NAME" "$LITE_NAME")" | paste -sd, - | sed 's/,/, /g' || true)"
+        if [ -n "$docker_others" ]; then
+            printf '  Keeps: Docker — other containers use it: %s\n' "$docker_others"
+        elif [ "$interactive" = true ] && ask "Docker was installed by Mediagg, and nothing else uses it. Remove it too?"; then
+            remove_docker=true
+        fi
     fi
     if [ "$delete_media" = false ] && [ -n "$media_list" ]; then keep_list="$(lines "$keep_list" "$media_list")"; fi
     targets="$(lines "$(printf '%s\n' "$homes_here" | grep . | while IFS= read -r h; do canonical "$h"; done)" "$(if [ "$delete_media" = true ]; then printf '%s\n' "$media_list"; fi)")"
     targets="$(printf '%s\n' "$targets" | grep . | while IFS= read -r t; do if deletable "$t"; then printf '%s\n' "$t"; fi; done)"
 
     for item in $added; do printf '  Removes: %s\n' "$agents/$item.plist"; done
+    for f in $commands_gone; do printf '  Removes: %s\n' "$f"; done
     if [ -n "$shortcuts" ]; then printf '%s\n' "$shortcuts" | while IFS= read -r app; do printf '  Removes: %s\n' "$app"; done; fi
     for unit in $units; do printf '  Removes: /etc/systemd/system/%s\n' "$unit"; done
     # One path a line, and names with spaces (Mediagg Server Lite Bonjour.app) kept whole.
@@ -983,25 +1302,32 @@ EOF
     if [ -n "$update_gone" ]; then printf '%s\n' "$update_gone" | while IFS= read -r f; do printf '  Removes: %s\n' "$f"; done; fi
     if [ "$cron_gone" = true ]; then printf "  Removes: the crontab line that updates Mediagg Server Lite from its page (%s)\n" "$(crontab -l 2>/dev/null | grep -oF -e "$LITE_UPDATE_CRON_NEW" -e "$LITE_UPDATE_CRON_OLD" | head -1)"; fi
     if [ -n "$own_containers" ]; then
-        printf '  Removes: containers %s, their volumes, the network %s, and the images Mediagg pulled\n' "$(printf '%s\n' "$own_containers" | paste -sd, - | sed 's/,/, /g')" "$NETWORK"
+        if [ "$go_full" = true ]; then
+            printf '  Removes: containers %s, their volumes, the network %s, and the images Mediagg pulled\n' "$(printf '%s\n' "$own_containers" | paste -sd, - | sed 's/,/, /g')" "$NETWORK"
+        else
+            printf '  Removes: containers %s, their volumes, and the images Mediagg pulled\n' "$(printf '%s\n' "$own_containers" | paste -sd, - | sed 's/,/, /g')"
+        fi
     fi
     if [ -n "$engine_containers" ]; then
         printf "  Removes: in Mediagg's engine, containers %s\n" "$(printf '%s\n' "$engine_containers" | paste -sd, - | sed 's/,/, /g')"
     fi
     if [ -n "$targets" ]; then printf '%s\n' "$targets" | while IFS= read -r t; do printf '  Deletes: %s\n' "$t"; done; fi
-    if [ "$engine_there" = true ]; then printf "  Stops and deletes Mediagg's engine: its VM, every image in it, and %s\n" "$engine_home"; fi
-    if [ "$OS" = macos ] && [ -d "$app_data" ]; then printf "  Deletes: %s\n" "$app_data"; fi
+    if [ "$engine_go" = true ]; then printf "  Stops and deletes Mediagg's engine: its VM, every image in it, and %s\n" "$engine_home"; fi
+    if [ "$OS" = macos ] && [ "$shared_go" = true ] && [ -d "$app_data" ]; then printf "  Deletes: %s\n" "$app_data"; fi
     if [ "$remove_docker" = true ]; then printf '  Removes: Docker, which Mediagg installed, with its images and containers (/var/lib/docker)\n'; fi
     if [ -n "$mount_list" ]; then printf '%s\n' "$mount_list" | while IFS= read -r k; do
         if [ -d "$k" ] && [ "$(canonical "$k")" = "$k" ]; then printf '  Keeps: %s — Mediagg Mount Location\n' "$k"; fi
     done; fi
     if [ -n "$keep_list" ]; then printf '%s\n' "$keep_list" | while IFS= read -r k; do
-        if printf '%s\n' "$media_list" | grep -qxF "$k"; then
+        if in_stays "$k"; then
+            :
+        elif printf '%s\n' "$media_list" | grep -qxF "$k"; then
             printf '  Keeps: %s — your films, series and music\n' "$k"
         elif [ -e "$k" ] && [ "$(canonical "$k")" = "$k" ]; then
             printf '  Keeps: %s — a folder you already had\n' "$k"
         fi
     done; fi
+    if [ -n "$stays_name" ]; then printf '  Keeps: %s — its settings, containers and media\n' "$stays_name"; fi
     if [ "$dry_run" = true ]; then
         if [ "$docker_by_mediagg" = true ]; then say "Docker was installed by Mediagg: a terminal would ask whether to remove it too (No unless y)."; fi
         say "Dry run: nothing was changed."
@@ -1016,6 +1342,20 @@ EOF
     if [ -n "$shortcuts" ]; then printf '%s\n' "$shortcuts" | while IFS= read -r app; do rm -rf "$app"; done; fi
     if [ -n "$announce_gone" ]; then printf '%s\n' "$announce_gone" | while IFS= read -r f; do if [ -n "$f" ]; then rm -rf "$f"; fi; done; fi
     if [ -n "$update_gone" ]; then printf '%s\n' "$update_gone" | while IFS= read -r f; do rm -rf "$f"; done; fi
+    rmdir "$HOME/.mediagg/commands" 2>/dev/null || true
+    # The command in $COMMAND_BIN: with sudo where that folder needs it.
+    for f in $commands_gone; do
+        rm -f "$f" 2>/dev/null || true
+        if [ -e "$f" ]; then
+            if [ -n "$SUDO" ]; then
+                $SUDO rm -f "$f" 2>/dev/null || true
+            elif [ "$OS" = macos ] && [ "$interactive" = true ]; then
+                sudo rm -f "$f" </dev/tty 2>/dev/null || true
+            fi
+        fi
+        if [ -e "$f" ]; then left="$left
+$f (removing it needs sudo: sudo rm $f)"; fi
+    done
     if [ "$cron_gone" = true ]; then
         { crontab -l 2>/dev/null | grep -vF -e "$LITE_UPDATE_CRON_OLD" -e "$LITE_UPDATE_CRON_NEW" || true; } | crontab - 2>/dev/null || left="$left
 the crontab line marked $LITE_UPDATE_CRON_NEW or $LITE_UPDATE_CRON_OLD (crontab -e)"
@@ -1028,7 +1368,7 @@ $f (removing it needs sudo)"; done
         for unit in $units; do $SUDO rm -f "/etc/systemd/system/$unit" 2>/dev/null || true; done
         $SUDO systemctl daemon-reload >/dev/null 2>&1 || true
     fi
-    if [ "$OS" = macos ]; then stop_tailcat_runner "$app_data/tailcat"; fi
+    if [ "$OS" = macos ] && [ "$shared_go" = true ]; then stop_tailcat_runner "$app_data/tailcat"; fi
     # ---- 2. containers, volumes, network, images
     for d in $dockers; do
         dk="${d}_docker"
@@ -1043,18 +1383,22 @@ $f (removing it needs sudo)"; done
         fi
         # shellcheck disable=SC2086
         $dk rm -f -v $names >/dev/null 2>&1 || true
-        $dk volume rm "$LITE_NAME-qbittorrent" >/dev/null 2>&1 || true
-        volumes="$($dk volume ls -q --filter label=app.mediagg.stack 2>/dev/null || true)"
-        # shellcheck disable=SC2086
-        if [ -n "$volumes" ]; then $dk volume rm $volumes >/dev/null 2>&1 || true; fi
-        $dk network rm "$NETWORK" >/dev/null 2>&1 || true
+        if [ "$go_lite" = true ]; then $dk volume rm "$LITE_NAME-qbittorrent" >/dev/null 2>&1 || true; fi
+        if [ "$go_full" = true ]; then
+            volumes="$($dk volume ls -q --filter label=app.mediagg.stack 2>/dev/null || true)"
+            # shellcheck disable=SC2086
+            if [ -n "$volumes" ]; then $dk volume rm $volumes >/dev/null 2>&1 || true; fi
+            $dk network rm "$NETWORK" >/dev/null 2>&1 || true
+        fi
         # An image another container of yours still uses is not removed. The engine's go with it.
         if [ "$d" = own ]; then for image in $own_images; do own_docker rmi "$image" >/dev/null 2>&1 || true; done; fi
-        left_over="$($dk ps -aq --filter label=app.mediagg.stack 2>/dev/null || true)"
+        left_over=""
+        if [ "$go_full" = true ]; then left_over="$($dk ps -a --filter label=app.mediagg.stack --format '{{.Names}}' 2>/dev/null | grep -vxF "$LITE_NAME" || true)"; fi
+        if [ "$go_lite" = true ] && $dk inspect -f '{{.Id}}' "$LITE_NAME" >/dev/null 2>&1; then left_over="$left_over $LITE_NAME"; fi
         if [ -n "$left_over" ]; then left="$left
-containers labelled app.mediagg.stack ($d Docker)"; fi
+containers $(lines $left_over | paste -sd, - | sed 's/,/, /g') ($d Docker)"; fi
     done
-    if [ "$started_desktop" = true ]; then osascript -e 'quit app "Docker"' >/dev/null 2>&1 || true; fi
+    quit_desktop
     # ---- 3. the settings folders, and the media if asked
     if [ -n "$targets" ]; then
         say "Deleting the settings folders…"
@@ -1062,8 +1406,8 @@ containers labelled app.mediagg.stack ($d Docker)"; fi
         left="$left
 $(printf '%s\n' "$targets" | while IFS= read -r t; do if [ -e "$t" ] && ! holds_kept "$t"; then printf '%s\n' "$t"; fi; done)"
     fi
-    # ---- 4. Mediagg's engine, the Mac app's data, the record
-    if [ "$engine_there" = true ]; then
+    # ---- 4. with both editions gone: Mediagg's engine, the Mac app's data, the record
+    if [ "$engine_go" = true ]; then
         say "Stopping and deleting Mediagg's engine…"
         if [ -n "$engine_limactl" ]; then
             for instance in $(LIMA_HOME="$engine_home" "$engine_limactl" list -q 2>/dev/null || echo engine); do
@@ -1084,7 +1428,7 @@ $(printf '%s\n' "$targets" | while IFS= read -r t; do if [ -e "$t" ] && ! holds_
         if [ -e "$engine_home" ]; then left="$left
 $engine_home"; fi
     fi
-    if [ "$OS" = macos ]; then
+    if [ "$OS" = macos ] && [ "$shared_go" = true ]; then
         rm -rf "$app_data" "$HOME/Library/Caches/app.mediagg.server" "$HOME/Library/WebKit/app.mediagg.server" \
             "$HOME/Library/HTTPStorages/app.mediagg.server" "$HOME/Library/Saved Application State/app.mediagg.server.savedState" 2>/dev/null || true
     fi
@@ -1099,8 +1443,9 @@ Docker (removing it needs sudo)"
     fi
     # The record goes last, so a run that stopped part way still finds the rest. When media was kept, it
     # keeps only that and the folders of yours: a run again with --delete-media still never deletes them.
+    # With the other edition staying, the record stays as it is: that edition's lines are in it.
     left="$(printf '%s\n' "$left" | grep . || true)"
-    if [ -z "$left" ]; then
+    if [ -z "$left" ] && [ "$shared_go" = true ]; then
         kept_record="$(
             printf '%s\n' "$keep_list" | while IFS= read -r k; do
                 if [ -e "$k" ] && ! printf '%s\n' "$media_list" | grep -qxF "$k"; then printf 'existing=%s\n' "$k"; fi
@@ -1119,7 +1464,11 @@ Docker (removing it needs sudo)"
     fi
 
     # ---- 5. what was removed, and what was kept
-    say "Mediagg Server is uninstalled."
+    if [ "$go_lite" = true ] && [ "$go_full" = true ] && [ "$lite_here" = true ] && [ "$full_here" = true ]; then
+        say "$title are uninstalled."
+    else
+        say "$title is uninstalled."
+    fi
     if [ -n "$targets" ]; then printf '%s\n' "$targets" | while IFS= read -r t; do
         if [ ! -e "$t" ]; then
             printf '  Deleted: %s\n' "$t"
@@ -1127,18 +1476,21 @@ Docker (removing it needs sudo)"
             printf '  Deleted: %s, all but the folders kept in it\n' "$t"
         fi
     done; fi
-    if [ "$engine_there" = true ] && [ ! -e "$engine_home" ]; then printf "  Deleted: Mediagg's engine, %s\n" "$engine_home"; fi
-    if [ -n "$keep_list" ]; then
+    if [ "$engine_go" = true ] && [ ! -e "$engine_home" ]; then printf "  Deleted: Mediagg's engine, %s\n" "$engine_home"; fi
+    if [ -n "$keep_list" ] || [ -n "$stays_name" ]; then
         say "Kept:"
         printf '%s\n' "$keep_list" | while IFS= read -r k; do
-            if [ -e "$k" ] && [ "$(canonical "$k")" = "$k" ]; then printf '  %s\n' "$k"; fi
+            if [ -n "$k" ] && ! in_stays "$k" && [ -e "$k" ] && [ "$(canonical "$k")" = "$k" ]; then printf '  %s\n' "$k"; fi
         done
+        if [ -n "$stays_name" ]; then printf '  %s — its settings, containers and media\n' "$stays_name"; fi
     fi
     if [ -n "$left" ]; then
         say "Not removed (run this again, with sudo where it needs it):"
         printf '%s\n' "$left" | grep . | while IFS= read -r l; do printf '  %s\n' "$l"; done
     fi
-    if [ "$OS" = macos ]; then
+    if [ "$shared_go" = false ]; then
+        :
+    elif [ "$OS" = macos ]; then
         if [ -d /Applications/Docker.app ]; then say "Docker Desktop stays; remove it from Applications if nothing else uses it."; fi
         if [ -d "/Applications/Mediagg Server.app" ]; then say "Move Mediagg Server from Applications to the Bin."; fi
     elif [ "$remove_docker" = false ] && command -v docker >/dev/null 2>&1; then
@@ -1382,8 +1734,7 @@ engine_fetch() {
         rm -rf "$ENGINE_DIR/share"
         mkdir -p "$ENGINE_DIR/share/lima/templates/_images" "$ENGINE_DIR/share/lima/templates/_default"
         cp "$work/lima/share/lima/lima-guestagent.Linux-$guest.gz" "$ENGINE_DIR/share/lima/"
-        cp "$work/lima/share/lima/templates/docker-rootful.yaml" "$ENGINE_DIR/share/lima/templates/"
-        cp "$work/lima/share/lima/templates/_images/ubuntu-lts.yaml" "$ENGINE_DIR/share/lima/templates/_images/"
+        cp "$work/lima/share/lima/templates/_images/alpine-3.23.yaml" "$ENGINE_DIR/share/lima/templates/_images/"
         cp "$work/lima/share/lima/templates/_default/"*.yaml "$ENGINE_DIR/share/lima/templates/_default/"
         cp "$work/lima/bin/limactl" "$ENGINE_DIR/bin/limactl.new" && mv -f "$ENGINE_DIR/bin/limactl.new" "$ENGINE_DIR/bin/limactl"
         have_lima="$LIMA_VERSION"
@@ -1400,8 +1751,11 @@ engine_fetch() {
 
 # The script that starts the engine and waits until its Docker answers: run by this installer, by --start,
 # and at login by the LaunchAgent (with "login": not when --stop stopped it, or "Start with this Mac" is off).
-# Lima 2.2.1 can lose the Mac's end of Docker's socket while the VM starts (engine.rs, reforward_socket):
-# asking ssh again, through the connection Lima keeps open, puts it back.
+# Lima 2.2.1 can lose the Mac's end of Docker's socket while the VM starts (engine.rs, reforward_socket),
+# or keep a dead one: on its first start Lima's Alpine image reboots once (it removes the image's own user)
+# after Lima calls it ready, and the forward goes with the ssh connection it was made on. Asking ssh
+# again, through the connection Lima keeps open, puts it back: at once when the socket is gone, every
+# ten seconds while one is there and Docker does not answer through it.
 engine_start_script() {
     mkdir -p "$ENGINE_DIR" "$ENGINE_HOME/_docker"
     [ -f "$ENGINE_HOME/_docker/config.json" ] || printf '{}\n' >"$ENGINE_HOME/_docker/config.json"
@@ -1420,7 +1774,8 @@ export LIMA_HOME=$(quoted "$ENGINE_HOME")
 i=0
 while [ "\$i" -lt 60 ]; do
     if DOCKER_HOST="unix://\$socket" DOCKER_CONFIG="\$LIMA_HOME/_docker" "\$(dirname "\$limactl")/docker" version --format '{{.Server.Version}}' >/dev/null 2>&1; then exit 0; fi
-    if [ ! -S "\$socket" ] && [ "\$i" -ge 2 ]; then
+    if [ "\$i" -ge 2 ] && { [ ! -S "\$socket" ] || [ \$((i % 5)) -eq 0 ]; }; then
+        rm -f "\$socket"
         for verb in cancel forward; do
             /usr/bin/ssh -F "\$LIMA_HOME/engine/ssh.config" -O "\$verb" -L "\$socket:/var/run/docker.sock" lima-engine >/dev/null 2>&1 || true
         done
@@ -1688,6 +2043,19 @@ PLIST
     shortcut_added="$new"
 }
 
+# The Docker socket the server runs on, as other tools take it in DOCKER_HOST (a monitor such as Beszel): Mediagg's
+# engine's, forwarded to the Mac; the DOCKER_HOST given; Docker Desktop's, as its context says; else Docker Engine's.
+docker_socket() {
+    case "$RUNTIME_NAME" in
+        mediagg-engine) printf 'unix://%s' "$ENGINE_SOCKET" ;;
+        docker) printf '%s' "$DOCKER_HOST" ;;
+        docker-desktop)
+            h="$($DOCKER context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null || true)"
+            printf '%s' "${h:-unix:///var/run/docker.sock}"
+            ;;
+        *) printf 'unix:///var/run/docker.sock' ;;
+    esac
+}
 # ---------------------------------------------------------------- --status, --start, --stop
 # The containers of both editions here: the full stack's (labelled app.mediagg.stack) and Lite's.
 mediagg_containers() {
@@ -1773,11 +2141,16 @@ status_everything() {
     addresses="$(printf '%s\n' $addresses | awk '!seen[$0]++' | grep -E '^(192\.168|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | paste -sd, - || true)"
     computer_word=computer
     if [ "$OS" = macos ]; then computer_word=Mac; fi
+    # --lite or --full: that edition only; neither (or --all), both.
     found=false
-    if status_edition "Mediagg Server" "$NAME" "$STACK_HOME" full; then found=true; fi
-    if status_edition "Mediagg Server Lite" "$LITE_NAME" "$LITE_HOME" lite; then found=true; fi
+    if [ "$edition_flag" != lite ] && status_edition "Mediagg Server" "$NAME" "$STACK_HOME" full; then found=true; fi
+    if [ "$edition_flag" != full ] && status_edition "Mediagg Server Lite" "$LITE_NAME" "$LITE_HOME" lite; then found=true; fi
     if [ "$found" = false ]; then
-        say "No Mediagg Server is set up on this computer."
+        case "$edition_flag" in
+            lite) say "Mediagg Server Lite is not set up on this computer." ;;
+            full) say "Mediagg Server is not set up on this computer." ;;
+            *) say "No Mediagg Server is set up on this computer." ;;
+        esac
         if [ "$RUNTIME" != mediagg ] || [ -z "$(engine_status)" ]; then exit 0; fi
     fi
     case "$RUNTIME_NAME" in
@@ -1822,51 +2195,291 @@ status_everything() {
             fi
             ;;
     esac
+    printf '  Docker socket: %s\n' "$(docker_socket)"
     exit 0
 }
-# --stop keeps the names of what it stopped, for --start: a service you turned off stays off.
-stopped_list="$HOME/.mediagg/stopped"
-start_stop() {
-    if [ "$RUNTIME" = mediagg ]; then
-        if [ "$mode" = stop ]; then
-            if [ "$dry_run" = true ]; then say "Would stop Mediagg's engine, and with it every server in it; it would not start at sign-in until --start." && exit 0; fi
-            [ -x "$LIMACTL" ] && [ -n "$(engine_status)" ] || fail "Mediagg's engine is not set up on this Mac."
-            : >"$ENGINE_STOPPED"
-            lima stop engine >/dev/null 2>&1 || fail "Mediagg's engine did not stop. See: LIMA_HOME=$ENGINE_HOME $LIMACTL list"
-            say "Mediagg's engine is stopped, and with it every server in it. It stays stopped, also after a restart, until:"
-            printf '    curl -fsSL https://mediagg.app/install.sh | sh -s -- --start\n'
-        else
-            if [ "$dry_run" = true ]; then say "Would start Mediagg's engine, and with it every server in it." && exit 0; fi
-            [ -x "$LIMACTL" ] && [ -n "$(engine_status)" ] || fail "Mediagg's engine is not set up on this Mac."
-            say "Starting Mediagg's engine…"
-            engine_start_now
-            say "Mediagg's engine is running, and every server in it starts with it."
+# ---------------------------------------------------------------- each edition's own command, written
+# (See "each edition's own command" above.) What this run was given that the command's runs need too (COMMAND_ENV).
+command_env() { if [ -n "$COMMAND_ENV" ]; then printf '%s\n' "$COMMAND_ENV"; fi; }
+# The wrapper in $COMMAND_BIN: it only runs command.sh in the user's folder, which every run may rewrite.
+command_wrapper() { # lite|full
+    printf '#!/bin/sh\n# %s: %s'"'"'s command, added by install.sh. It runs the command kept in the folder below.\nexec /bin/sh %s "$@"\n' \
+        "$COMMAND_MARK" "$(product_of "$1")" "$(quoted "$(command_dir "$1")/command.sh")"
+}
+command_script() { # lite|full
+    flag="$(flag_of "$1")"
+    cat <<HEAD
+#!/bin/sh
+# $(command_name "$1"): $(product_of "$1")'s command, written by install.sh. It acts on $(product_of "$1") only, with
+# the install script kept beside it. Rewritten by every run of the install script.
+here=$(quoted "$(command_dir "$1")")
+url=$(quoted "$INSTALLER_URL")
+name=$(command_name "$1")
+flag=$flag
+export HOME=$(quoted "$HOME")
+export PATH="/usr/local/bin:/opt/homebrew/bin:\$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
+export MEDIAGG_INSTALLER_URL="\$url"
+$(command_env)
+HEAD
+    cat <<'BODY'
+usage() {
+    printf '%s status      whether it is running, its address and version\n' "$name"
+    printf '%s start       starts it\n' "$name"
+    printf '%s stop        stops it, also after a restart, until start\n' "$name"
+    printf '%s update      updates it to the newest version\n' "$name"
+    printf '%s uninstall   removes it from this computer\n' "$name"
+}
+case "${1:-help}" in
+    status) exec /bin/sh "$here/install.sh" --status "$flag" ;;
+    start) exec /bin/sh "$here/install.sh" --start "$flag" ;;
+    stop) exec /bin/sh "$here/install.sh" --stop "$flag" ;;
+    uninstall) exec /bin/sh "$here/install.sh" --uninstall "$flag" ;;
+    update)
+        rm -f "$here/install.sh.new"
+        if ! curl -fsSL "$url" -o "$here/install.sh.new"; then
+            rm -f "$here/install.sh.new"
+            echo "The install script could not be downloaded from $url." >&2
+            exit 1
         fi
+        /bin/sh "$here/install.sh.new" "$flag" || { s=$?; rm -f "$here/install.sh.new"; exit "$s"; }
+        if [ -f "$here/install.sh.new" ]; then mv -f "$here/install.sh.new" "$here/install.sh"; fi
+        ;;
+    help | -h | --help) usage ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
+BODY
+}
+# command_keep EDITION: the user's part, no sudo — the copy of this script (this file, when run from one; else
+# downloaded from INSTALLER_URL) and command.sh. Each written beside and moved into place: a running one is not
+# changed under it.
+command_keep() {
+    dir="$(command_dir "$1")"
+    mkdir -p "$dir" 2>/dev/null || return 1
+    if [ -f "$0" ] && sed -n 2p "$0" 2>/dev/null | grep -q '^# Mediagg Server and Mediagg Server Lite'; then
+        cp "$0" "$dir/install.sh.tmp" 2>/dev/null || return 1
+    else
+        curl -fsSL "$INSTALLER_URL" -o "$dir/install.sh.tmp" 2>/dev/null || { rm -f "$dir/install.sh.tmp"; return 1; }
+    fi
+    mv -f "$dir/install.sh.tmp" "$dir/install.sh" || return 1
+    command_script "$1" >"$dir/command.sh.tmp" && mv -f "$dir/command.sh.tmp" "$dir/command.sh"
+}
+# The settings folder's note of the command, for the dashboard: a first install adds it after the container runs.
+command_note() { # lite|full path (empty: none)
+    if [ "$1" = lite ]; then note="$LITE_HOME/manager/command"; else note="$STACK_HOME/manager/command"; fi
+    if [ -z "$2" ]; then
+        rm -f "$note" 2>/dev/null || $SUDO rm -f "$note" 2>/dev/null || true
+    elif [ -d "$(dirname "$note")" ]; then
+        printf '%s\n' "$2" >"$note" 2>/dev/null || printf '%s\n' "$2" | $SUDO tee "$note" >/dev/null 2>&1 || true
+    fi
+}
+# command_add EDITION: the user's part, then the wrapper — with sudo when $COMMAND_BIN needs it (on a Mac, sudo's
+# own Password: prompt).
+command_add() {
+    path="$(command_path "$1")"
+    command_keep "$1" || { say "The $(command_name "$1") command could not be added: $(command_dir "$1") could not be written."; return 1; }
+    by=""
+    if [ -d "$COMMAND_BIN" ]; then
+        [ -w "$COMMAND_BIN" ] || by=sudo
+    elif [ ! -w "$(dirname "$COMMAND_BIN")" ]; then
+        by=sudo
+    fi
+    if [ "$(id -u)" = 0 ]; then by=""; fi
+    if ! command_wrapper "$1" | $by sh -c 'mkdir -p "$1" && cat >"$2" && chmod 755 "$2"' sh "$COMMAND_BIN" "$path"; then
+        say "The $(command_name "$1") command could not be added to $COMMAND_BIN."
+        return 1
+    fi
+    record_only "command-$1" "$path"
+    command_note "$1" "$path"
+}
+# At the end of a run for EDITION: the command, refreshed when it is there; offered on a first install only.
+command_offer() {
+    name="$(command_name "$EDITION")"
+    if [ "$dry_run" = false ] && p="$(command_installed "$EDITION")"; then
+        command_keep "$EDITION" || true
+        command_note "$EDITION" "$p"
+        return 0
+    fi
+    if [ "$dry_run" = false ]; then command_note "$EDITION" ""; fi
+    # Never asked: on a run again, by the Mac app or Lite's Update button, once declined, or in no terminal.
+    if [ "$set_up" = true ] || [ "$RUN_BY_APP" = true ] || [ -n "${MEDIAGG_LITE_UPDATE_RUN:-}" ] || [ -n "$(recorded "command-$EDITION")" ]; then return 0; fi
+    { : </dev/tty; } 2>/dev/null || return 0
+    if [ "$OS" = linux ]; then
+        if [ "$dry_run" = true ]; then say "Would add the command $name, for status, start, stop, update and uninstall ($(command_path "$EDITION"))." && return 0; fi
+        if command_add "$EDITION"; then say "Added the command $name, for status, start, stop, update and uninstall."; fi
+        return 0
+    fi
+    if [ "$dry_run" = true ]; then say "Would ask: Add the $name command, for status, start, stop, update and uninstall? [y/N]" && return 0; fi
+    if ask "Add the $name command, for status, start, stop, update and uninstall?"; then
+        if command_add "$EDITION"; then say "Added: $name status, start, stop, update and uninstall."; fi
+    else
+        record_only "command-$EDITION" declined
+    fi
+}
+# --add-command: the edition given, or the one here.
+add_command() {
+    ed="$uninstall_edition"
+    if [ "$ed" = all ]; then fail "--add-command adds one edition's command: give --lite or --full."; fi
+    if [ -z "$ed" ]; then
+        if docker_answers; then homes_from_containers; fi
+        lite_is=false full_is=false
+        if edition_here lite; then lite_is=true; fi
+        if edition_here full; then full_is=true; fi
+        if [ "$lite_is" = true ] && [ "$full_is" = true ]; then
+            fail "Both Mediagg Server and Mediagg Server Lite are on this computer. Give which command to add: --lite for mediagg-server-lite, --full for mediagg-server."
+        elif [ "$lite_is" = true ]; then
+            ed=lite
+        elif [ "$full_is" = true ]; then
+            ed=full
+        else
+            fail "No Mediagg Server is set up on this computer."
+        fi
+    elif docker_answers; then
+        homes_from_containers
+    fi
+    name="$(command_name "$ed")"
+    if [ "$dry_run" = true ]; then
+        say "Would add the command $name ($(command_path "$ed")), for status, start, stop, update and uninstall of $(product_of "$ed"), and keep the install script it runs in $(command_dir "$ed")."
         exit 0
     fi
-    if [ "$mode" = stop ]; then
-        if [ "$dry_run" = true ]; then say "Would stop Mediagg Server's containers: $(mediagg_containers | paste -sd' ' -)." && exit 0; fi
-        docker_answers || { say "Docker is not running, so neither is Mediagg Server." && exit 0; }
-        names="$($DOCKER ps --format '{{.Names}}' 2>/dev/null | grep -xF "$(mediagg_containers)" || true)"
-        [ -n "$names" ] || { say "Mediagg Server is not running." && exit 0; }
-        mkdir -p "$(dirname "$stopped_list")" && printf '%s\n' "$names" >"$stopped_list"
-        # shellcheck disable=SC2086
-        $DOCKER stop $names >/dev/null
-        say "Stopped: $(printf '%s\n' "$names" | paste -sd' ' -). They stay stopped, also after a restart, until --start."
+    command_add "$ed" || exit 1
+    say "Added: $name status, start, stop, update and uninstall."
+    exit 0
+}
+
+# --stop and --start, one edition at a time (--lite, --full; --all both; none given, the one here, or asked):
+# `docker stop` of that edition's containers — all `restart: unless-stopped`, which Docker never starts again
+# after a stop by hand, also after a restart of Docker, the engine's VM or the computer — and on Mediagg's engine
+# the engine too, once nothing of Mediagg runs in it (kept from starting at sign-in until --start). --start
+# starts the engine or Docker when they are not running, then only that edition's containers. What each stopped
+# is kept (~/.mediagg/stopped-lite, stopped-full), so a service you turned off stays off. ~/.mediagg/stopped
+# is the list of both, before 0.27.
+stopped_list="$HOME/.mediagg/stopped"
+stopped_of() { printf '%s/.mediagg/stopped-%s' "$HOME" "$1"; }
+# Its container in this Docker, or its settings folder.
+edition_here() { # lite|full
+    if [ "$1" = lite ]; then
+        $DOCKER inspect -f '{{.Id}}' "$LITE_NAME" >/dev/null 2>&1 || [ -d "$LITE_HOME/manager" ]
     else
-        if [ "$dry_run" = true ]; then say "Would start Mediagg Server's containers." && exit 0; fi
-        if [ "$OS" = macos ] && [ "$RUNTIME_NAME" = docker-desktop ]; then start_docker_macos; elif [ "$OS" = linux ]; then start_docker_linux; fi
-        names="$(cat "$stopped_list" 2>/dev/null || true)"
-        if [ -z "$names" ]; then names="$(mediagg_containers)"; fi
-        [ -n "$names" ] || fail "No Mediagg Server is set up on this computer."
-        # shellcheck disable=SC2086
-        $DOCKER start $names >/dev/null || fail "Not everything started. See: $DOCKER ps -a"
-        rm -f "$stopped_list"
-        say "Started: $(printf '%s\n' "$names" | paste -sd' ' -)."
+        $DOCKER inspect -f '{{.Id}}' "$NAME" >/dev/null 2>&1 || [ -d "$STACK_HOME/manager" ]
+    fi
+}
+edition_containers() { # lite|full
+    if [ "$1" = lite ]; then
+        if $DOCKER inspect -f '{{.Id}}' "$LITE_NAME" >/dev/null 2>&1; then printf '%s\n' "$LITE_NAME"; fi
+    else
+        mediagg_containers | grep -vxF "$LITE_NAME" || true
+    fi
+}
+running_of() { # names, one a line: those running
+    [ -n "$1" ] || return 0
+    $DOCKER ps --format '{{.Names}}' 2>/dev/null | grep -xF "$1" || true
+}
+start_stop() {
+    if docker_answers; then homes_from_containers; fi
+    verb=Stop
+    if [ "$mode" = start ]; then verb=Start; fi
+    case "$uninstall_edition" in
+        lite | full) editions="$uninstall_edition" ;;
+        all) editions="full lite" ;;
+        *)
+            editions=""
+            if edition_here full; then editions="full"; fi
+            if edition_here lite; then editions="$editions lite"; fi
+            if [ "$editions" = "full lite" ]; then
+                asked=0
+                ask_which "$verb" || asked=$?
+                if [ "$asked" = 1 ]; then fail "No answer: nothing was changed."; fi
+                if [ "$asked" = 2 ]; then both_here_refused "$mode"; fi
+                case "$chosen" in lite | full) editions="$chosen" ;; esac
+            fi
+            ;;
+    esac
+    editions="$(printf '%s' "$editions" | sed 's/^ *//')"
+    [ -n "$editions" ] || { say "No Mediagg Server is set up on this computer." && exit 0; }
+    again=""
+    if [ "$(printf '%s' "$editions" | wc -w | tr -d ' ')" = 1 ]; then
+        if p="$(command_installed "$editions")"; then again="$(basename "$p") start"; else again="curl -fsSL https://mediagg.app/install.sh | sh -s -- --start $(flag_of "$editions")"; fi
+    else
+        again="curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --all"
+    fi
+    if [ "$mode" = stop ]; then
+        if [ "$dry_run" = true ]; then
+            for ed in $editions; do
+                names="$(edition_containers "$ed" | paste -sd' ' -)"
+                say "Would stop $(product_of "$ed")'s containers${names:+: $names}; they would stay stopped, also after a restart, until --start."
+            done
+            if [ "$RUNTIME" = mediagg ]; then say "Would stop Mediagg's engine too, when nothing else of Mediagg runs in it, and keep it from starting at sign-in until --start."; fi
+            exit 0
+        fi
+        if [ "$RUNTIME" = mediagg ]; then
+            [ -x "$LIMACTL" ] && [ -n "$(engine_status)" ] || fail "Mediagg's engine is not set up on this Mac."
+        elif ! docker_answers; then
+            say "Docker is not running, so neither is Mediagg Server." && exit 0
+        fi
+        for ed in $editions; do
+            names="$(running_of "$(edition_containers "$ed")")"
+            if [ -z "$names" ]; then
+                say "$(product_of "$ed") is not running."
+                continue
+            fi
+            mkdir -p "$(dirname "$(stopped_of "$ed")")" && printf '%s\n' "$names" >"$(stopped_of "$ed")"
+            # shellcheck disable=SC2086
+            $DOCKER stop $names >/dev/null || fail "Not everything stopped. See: $DOCKER ps"
+            say "Stopped $(product_of "$ed"): $(printf '%s\n' "$names" | paste -sd' ' -)."
+        done
+        # The engine with them, once nothing of Mediagg runs in it.
+        if [ "$RUNTIME" = mediagg ] && [ -z "$(running_of "$(mediagg_containers)")" ]; then
+            : >"$ENGINE_STOPPED"
+            lima stop engine >/dev/null 2>&1 || fail "Mediagg's engine did not stop. See: LIMA_HOME=$ENGINE_HOME $LIMACTL list"
+            say "Mediagg's engine is stopped too: nothing else of Mediagg runs in it."
+        fi
+        say "It stays stopped, also after a restart, until:"
+        printf '    %s\n' "$again"
+    else
+        if [ "$dry_run" = true ]; then
+            if [ "$RUNTIME" = mediagg ]; then say "Would start Mediagg's engine, when it is not running."; fi
+            for ed in $editions; do say "Would start $(product_of "$ed")'s containers."; done
+            exit 0
+        fi
+        if [ "$RUNTIME" = mediagg ]; then
+            [ -x "$LIMACTL" ] && [ -n "$(engine_status)" ] || fail "Mediagg's engine is not set up on this Mac."
+            if [ -e "$ENGINE_STOPPED" ] || [ "$(engine_status)" != Running ] || ! docker_answers; then
+                say "Starting Mediagg's engine…"
+                engine_start_now
+                say "Mediagg's engine is running."
+            fi
+        elif [ "$OS" = macos ] && [ "$RUNTIME_NAME" = docker-desktop ]; then
+            start_docker_macos
+        elif [ "$OS" = linux ]; then
+            start_docker_linux
+        fi
+        for ed in $editions; do
+            all="$(edition_containers "$ed")"
+            names="$(cat "$(stopped_of "$ed")" 2>/dev/null || true)"
+            # Before 0.27, both editions' in one list.
+            if [ -z "$names" ] && [ -f "$stopped_list" ] && [ -n "$all" ]; then names="$(grep -xF "$all" "$stopped_list" || true)"; fi
+            if [ -z "$names" ]; then names="$all"; fi
+            if [ -z "$names" ]; then
+                say "$(product_of "$ed") is not set up on this computer."
+                continue
+            fi
+            # shellcheck disable=SC2086
+            $DOCKER start $names >/dev/null || fail "Not everything started. See: $DOCKER ps -a"
+            rm -f "$(stopped_of "$ed")"
+            if [ -f "$stopped_list" ]; then
+                rest="$(grep -vxF "$names" "$stopped_list" || true)"
+                if [ -n "$rest" ]; then printf '%s\n' "$rest" >"$stopped_list"; else rm -f "$stopped_list"; fi
+            fi
+            say "Started $(product_of "$ed"): $(printf '%s\n' "$names" | paste -sd' ' -)."
+        done
     fi
     exit 0
 }
 if [ "$mode" = status ]; then status_everything; fi
+if [ "$mode" = add-command ]; then add_command; fi
 if [ -n "$mode" ]; then start_stop; fi
 
 # ---------------------------------------------------------------- which Mediagg Server
@@ -2574,6 +3187,9 @@ runtime_facts() {
     engine_by=installer
     if [ "$ENGINE_BY_APP" = true ] || [ "$RUN_BY_APP" = true ]; then engine_by=app; fi
     engine_home_fact="" engine_cpus_fact="" engine_memory_fact="" engine_disk_fact="" engine_lima_fact="" engine_cli_fact="" engine_login_fact=""
+    engine_socket_fact="$(docker_socket)"
+    # The edition's own command, when it is there (each edition's own command): the dashboard shows it.
+    command_fact="$(command_installed "$EDITION" || true)"
     engine_docker_fact="$($DOCKER version --format '{{.Server.Version}}' 2>/dev/null || true)"
     if [ "$RUNTIME" = mediagg ]; then
         engine_home_fact="$ENGINE_HOME"
@@ -2834,13 +3450,15 @@ install_lite() {
     set -- "$@" -e MEDIAGG_RUNTIME="$RUNTIME_NAME" -e ENGINE_SET_UP_BY="$engine_by" -e ENGINE_HOME="$engine_home_fact" \
         -e ENGINE_CPUS="$engine_cpus_fact" -e ENGINE_MEMORY_GB="$engine_memory_fact" -e ENGINE_DISK_GB="$engine_disk_fact" \
         -e ENGINE_LIMA_VERSION="$engine_lima_fact" -e ENGINE_DOCKER_CLI_VERSION="$engine_cli_fact" \
-        -e ENGINE_DOCKER_VERSION="$engine_docker_fact" -e ENGINE_LOGIN_ITEM="$engine_login_fact" "$IMAGE"
+        -e ENGINE_DOCKER_VERSION="$engine_docker_fact" -e ENGINE_LOGIN_ITEM="$engine_login_fact" -e ENGINE_DOCKER_SOCKET="$engine_socket_fact" \
+        -e MEDIAGG_COMMAND="$command_fact" "$IMAGE"
     if [ "$dry_run" = true ]; then
         show "docker run" "$@"
         prepare_settings
         if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server Lite" "$port"; fi
         lite_update_helper
         announce_dry "$port"
+        command_offer
         return 0
     fi
 
@@ -2882,6 +3500,7 @@ install_lite() {
     not_started="Mediagg Server Lite did not start."
     then_line=""
     started
+    command_offer
 }
 # Docker Desktop opened at sign-in, so the container is back after a restart (it is unless-stopped) — as the
 # full stack's login item does. Not for another Docker (DOCKER_HOST) or Mediagg's engine, which start themselves.
@@ -2929,7 +3548,7 @@ PLIST
 # update/status — state=running, then done with version=, or failed with reason=. One at a time (update/lock).
 # update/helper tells the page the helper is there; without it the page shows the install command. All of
 # it is recorded in ~/.mediagg/installed and removed by --uninstall; a run again writes it again.
-INSTALLER_URL="${MEDIAGG_INSTALLER_URL:-https://mediagg.app/install.sh}"
+# (INSTALLER_URL: with each edition's command, above.)
 # What this run was given that the helper's runs need too: the image and the folders, the Docker it used.
 lite_update_env() {
     for var in MEDIAGG_IMAGE MEDIAGG_NO_PULL MEDIAGG_LITE_HOME MEDIAGG_LITE_NAME MEDIAGG_ENGINE_HOME MEDIAGG_ENGINE DOCKER_HOST; do
@@ -3156,12 +3775,14 @@ runtime_facts
 set -- "$@" -e MEDIAGG_RUNTIME="$RUNTIME_NAME" -e ENGINE_SET_UP_BY="$engine_by" -e ENGINE_HOME="$engine_home_fact" \
     -e ENGINE_CPUS="$engine_cpus_fact" -e ENGINE_MEMORY_GB="$engine_memory_fact" -e ENGINE_DISK_GB="$engine_disk_fact" \
     -e ENGINE_LIMA_VERSION="$engine_lima_fact" -e ENGINE_DOCKER_CLI_VERSION="$engine_cli_fact" \
-    -e ENGINE_DOCKER_VERSION="$engine_docker_fact" -e ENGINE_LOGIN_ITEM="$engine_login_fact" "$IMAGE"
+    -e ENGINE_DOCKER_VERSION="$engine_docker_fact" -e ENGINE_LOGIN_ITEM="$engine_login_fact" -e ENGINE_DOCKER_SOCKET="$engine_socket_fact" \
+        -e MEDIAGG_COMMAND="$command_fact" "$IMAGE"
 if [ "$dry_run" = true ]; then
     show "docker run" "$@"
     prepare_settings
     if [ "$OS" = macos ]; then shortcut_macos "Mediagg Server" "$port"; fi
     announce_dry "$port"
+    command_offer
     exit 0
 fi
 $DOCKER rm -f "$NAME" >/dev/null 2>&1 || true
@@ -3180,3 +3801,4 @@ container="$NAME"
 not_started="The manager did not start."
 then_line=""
 started
+command_offer
