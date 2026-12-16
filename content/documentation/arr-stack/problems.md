@@ -55,7 +55,7 @@ mediagg-server-lite uninstall
 ```
 
 or `curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite`. For Mediagg Server:
-`mediagg-server uninstall`, or the install command with `--uninstall --full`. `Settings` › `Remove this server`
+`mediagg-server uninstall`, or the install command with `--uninstall --full`. `Settings` › `Commands`
 shows the command to copy. With both editions on the computer, `--uninstall` alone asks which; `--uninstall --all`
 removes both.
 
