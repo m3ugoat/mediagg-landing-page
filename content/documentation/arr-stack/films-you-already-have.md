@@ -60,6 +60,46 @@ or `new ones go here` — then the ones you added.
 `Repair everything`, under `Settings`, looks at the folder again and adds anything new, without adding
 anything twice.
 
+## Files not recognised (Mediagg Server Lite)
+
+Mediagg Server Lite looks up each file by its name, and its folder's, on TMDB. Where several series
+share a name, a country in it picks one: `The Office (US)` — or `(UK)`, `(AU)`, `(CA)`, `(NZ)`,
+`(IE)`, or `.US.` in a release name — is that country's series.
+
+A file it could not recognise is kept, and still played:
+
+- **In Mediagg**, on every device, TVs included, it is on the **`Unsorted`** shelf of the server's
+  page — a card for each folder — for everyone who signs in. It plays like a film, with resume and
+  played marks.
+- **On the dashboard**, `Media folders` shows `N not recognised ›` under its folder, with why for each
+  file.
+
+### Identify on the dashboard
+
+Open `N not recognised ›`. The files are listed by folder, each with a tick box. Tick the ones that
+are one film or one series and press `Identify…`; a folder of several has
+`Identify all in this folder…`, for all of its files.
+
+The dialog searches TMDB, starting from the title the first file's name says. Press
+`Identify as this` beside the right one. A film's files are identified as that film; a series' files
+as the episode each one's name (`S05E01`) or `Season 05` folder says. The dialog then says
+`Identified as` the title, how many were — `3 of 4 identified.` — and, for each file, its episode
+or why not, such as `Say which episode: the file's name does not (S01E02).`
+
+### Identify in Mediagg
+
+As the server's administrator, in Mediagg on a phone, iPhone, Mac or in the browser (not on a TV):
+
+- **Several at once**: on the server's page, `Unmatched files` lists the files by folder, each to
+  tick. `Identify…` takes the ticked ones, and `Identify all in this folder` a whole folder. One
+  search names them all, then Mediagg says how many were — `3 of 4 identified` — with each file's
+  episode or why not. `Say which episode` beside a series' file whose name says none asks for its
+  `Season` and `Episode`.
+- **One file or folder** on the `Unsorted` shelf: open it, and `Identify…` is in its menu.
+
+Once a file is identified, it is in the library as the film or episode, and where anyone stopped
+watching it moves there too. **Nothing on disk is renamed or moved.**
+
 ## Stopping
 
 `Stop using`, beside the folder, takes its films or series out of the library. **The files stay where
