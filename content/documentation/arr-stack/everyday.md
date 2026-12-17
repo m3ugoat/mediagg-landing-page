@@ -32,6 +32,8 @@ services stand — `All 9 running`, say — and has the dashboard's address with
   hand? `Watch in the browser` and `Request in the browser` open your media server and Seerr now.
   At the top, under the heading, **`Stream in Mediagg Web App`** — the Mediagg app in a tab of its own,
   on this computer or any other on your network, signed in as you are here, with nothing to install.
+  Opened signed out, at `/app` on the server's address, it has its own page,
+  `Sign in to` and the server's name: the same `Name` and `Password` as the dashboard.
   Below are the free space, paired devices, downloads and version, and **Services by media**: each
   part with its switches. A switch
   that is on opens its service's own page in a new tab; one that is off has `Turn on · 150 MB`, say.
