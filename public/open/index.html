@@ -44,7 +44,7 @@
     }
     // **On a Mac, Mediagg for Mac or the browser**: a page cannot tell whether the app is installed, so it asks. When
     // Mediagg for Mac takes the link the page loses focus; when nothing does, Safari says the address is invalid and
-    // the page stays, so after a moment it offers the download. Mediagg for Mac is remembered only once it opened, and
+    // the page stays, so after a moment it offers the download (only the download: the browser was the other choice). Mediagg for Mac is remembered only once it opened, and
     // then opened straight away next time (the choice still on show). The app takes `mediagg://` links
     // (mediagg-kmp desktopApp, DEEPLINKS.md).
     if (invite && /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1)) {
@@ -57,7 +57,6 @@
         var open = document.getElementById('mac-app'), here = document.getElementById('mac-browser');
         open.href = app;
         here.href = web;
-        document.getElementById('mac-browser-too').href = web;
         var left = false;
         function gone() {
           left = true;
@@ -116,9 +115,8 @@
     <a class="button" id="mac-browser" href="/web/">The browser</a>
   </div>
   <div class="choice" id="mac-missing" hidden>
-    <h1>Didn't open?</h1>
+    <h1>Don't have Mediagg for Mac?</h1>
     <a class="button primary" href="https://github.com/m3ugoat/mediagg-releases/releases/download/mediagg-for-mac/Mediagg.dmg">Download Mediagg for Mac</a>
-    <a class="button" id="mac-browser-too" href="/web/">Continue in the browser</a>
   </div>
   <p id="opening">Opening in Mediagg… <noscript><br><a href="/web/">Open Mediagg in your browser</a></noscript></p>
 </body>
