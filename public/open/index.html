@@ -42,22 +42,41 @@
         '#Intent;scheme=mediagg;package=app.mediagg;S.browser_fallback_url=' + encodeURIComponent(web) + ';end');
       return;
     }
-    // **On a Mac, Mediagg for Mac or the browser**: a page cannot tell whether the app is installed, so it asks,
-    // and remembers Mediagg for Mac once chosen, opening it straight away next time (the choice stays on show). The app takes `mediagg://` links (mediagg-kmp desktopApp, DEEPLINKS.md).
+    // **On a Mac, Mediagg for Mac or the browser**: a page cannot tell whether the app is installed, so it asks. When
+    // Mediagg for Mac takes the link the page loses focus; when nothing does, Safari says the address is invalid and
+    // the page stays, so after a moment it offers the download. Mediagg for Mac is remembered only once it opened, and
+    // then opened straight away next time (the choice still on show). The app takes `mediagg://` links
+    // (mediagg-kmp desktopApp, DEEPLINKS.md).
     if (invite && /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1)) {
       var app = invite.indexOf('mediagg://') === 0 ? invite : 'mediagg://open?url=' + encodeURIComponent(invite);
-      var choice = null;
-      try { choice = localStorage.getItem('mac-opens-with'); } catch (e) {}
+      var remembered = null;
+      try { remembered = localStorage.getItem('mac-opens-with'); } catch (e) {}
       document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('opening').hidden = true;
-        var ask = document.getElementById('mac');
-        ask.hidden = false;
+        document.getElementById('mac').hidden = false;
         var open = document.getElementById('mac-app'), here = document.getElementById('mac-browser');
         open.href = app;
         here.href = web;
-        open.addEventListener('click', function () { try { localStorage.setItem('mac-opens-with', 'app'); } catch (e) {} });
+        document.getElementById('mac-browser-too').href = web;
+        var left = false;
+        function gone() {
+          left = true;
+          try { localStorage.setItem('mac-opens-with', 'app'); } catch (e) {}
+        }
+        function tryApp() {
+          left = false;
+          window.addEventListener('blur', gone, { once: true });
+          document.addEventListener('visibilitychange', function () { if (document.hidden) gone(); }, { once: true });
+          setTimeout(function () {
+            if (left) return;
+            try { localStorage.removeItem('mac-opens-with'); } catch (e) {}
+            document.getElementById('mac').hidden = true;
+            document.getElementById('mac-missing').hidden = false;
+          }, 2000);
+        }
+        open.addEventListener('click', tryApp);
         here.addEventListener('click', function () { try { localStorage.removeItem('mac-opens-with'); } catch (e) {} });
-        if (choice === 'app') location.href = app;
+        if (remembered === 'app') { tryApp(); location.href = app; }
       });
       return;
     }
@@ -95,6 +114,11 @@
     <h1>Open with</h1>
     <a class="button primary" id="mac-app" href="#">Mediagg for Mac</a>
     <a class="button" id="mac-browser" href="/web/">The browser</a>
+  </div>
+  <div class="choice" id="mac-missing" hidden>
+    <h1>Didn't open?</h1>
+    <a class="button primary" href="https://github.com/m3ugoat/mediagg-releases/releases/download/mediagg-for-mac/Mediagg.dmg">Download Mediagg for Mac</a>
+    <a class="button" id="mac-browser-too" href="/web/">Continue in the browser</a>
   </div>
   <p id="opening">Opening in Mediagg… <noscript><br><a href="/web/">Open Mediagg in your browser</a></noscript></p>
 </body>
