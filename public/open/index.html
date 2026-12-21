@@ -42,6 +42,25 @@
         '#Intent;scheme=mediagg;package=app.mediagg;S.browser_fallback_url=' + encodeURIComponent(web) + ';end');
       return;
     }
+    // **On a Mac, Mediagg for Mac or the browser**: a page cannot tell whether the app is installed, so it asks,
+    // and remembers Mediagg for Mac once chosen, opening it straight away next time (the choice stays on show). The app takes `mediagg://` links (mediagg-kmp desktopApp, DEEPLINKS.md).
+    if (invite && /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1)) {
+      var app = invite.indexOf('mediagg://') === 0 ? invite : 'mediagg://open?url=' + encodeURIComponent(invite);
+      var choice = null;
+      try { choice = localStorage.getItem('mac-opens-with'); } catch (e) {}
+      document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('opening').hidden = true;
+        var ask = document.getElementById('mac');
+        ask.hidden = false;
+        var open = document.getElementById('mac-app'), here = document.getElementById('mac-browser');
+        open.href = app;
+        here.href = web;
+        open.addEventListener('click', function () { try { localStorage.setItem('mac-opens-with', 'app'); } catch (e) {} });
+        here.addEventListener('click', function () { try { localStorage.removeItem('mac-opens-with'); } catch (e) {} });
+        if (choice === 'app') location.href = app;
+      });
+      return;
+    }
     location.replace(web);
 
     // The web client a server's link names (`web=`), when it is on that same server (`address=`); null otherwise.
@@ -64,9 +83,19 @@
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #121212; color: #e6e1e5;
          font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 24px; }
   a { color: #d0bcff; }
+  .choice { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .choice h1 { font-size: 20px; font-weight: 600; margin: 0 0 8px; }
+  .button { display: inline-block; min-width: 240px; padding: 12px 20px; border-radius: 999px; text-decoration: none;
+            border: 1px solid #938f99; color: #e6e1e5; }
+  .button.primary { background: #d0bcff; border-color: #d0bcff; color: #21005d; }
 </style>
 </head>
 <body>
-  <p>Opening in Mediagg… <noscript><br><a href="/web/">Open Mediagg in your browser</a></noscript></p>
+  <div class="choice" id="mac" hidden>
+    <h1>Open with</h1>
+    <a class="button primary" id="mac-app" href="#">Mediagg for Mac</a>
+    <a class="button" id="mac-browser" href="/web/">The browser</a>
+  </div>
+  <p id="opening">Opening in Mediagg… <noscript><br><a href="/web/">Open Mediagg in your browser</a></noscript></p>
 </body>
 </html>
