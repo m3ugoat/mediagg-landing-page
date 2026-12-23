@@ -1,7 +1,7 @@
 # Google Play listing
 
 The store listing for `app.mediagg`, kept here so it changes with the site. The same rule as the
-site applies: claim only what is in the `mediagg-kmp` source (see README).
+site applies: claim only what is in the app's source (see README).
 
 ## Full description
 

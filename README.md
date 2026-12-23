@@ -41,14 +41,14 @@ trademark line wherever it appears.
 
 ### One app, and what the site may say about it
 
-**Mediagg is a new app.** It is the Compose Multiplatform rewrite in `mediagg-kmp`, shipped on Play
+**Mediagg is a new app.** It is the Compose Multiplatform rewrite, shipped on Play
 as the `playFull` build under `app.mediagg`. The site describes that app and nothing else: not the
 old Mediagg, not its Personal edition, not Mbogi Music. `/full` and `/personal` are redirect stubs
 to `/`, kept only because the old URLs were linked for months.
 
 One rule, and it is easy to break by writing nice copy:
 
-- **Only claim what is in it, checked against the `mediagg-kmp` source.** Not against the old
+- **Only claim what is in it, checked against the app's source.** Not against the old
   app, not against the `:i18n` strings (inherited from the old app, mostly unused), and not from
   memory. As of September 2026 that means, among other things:
   - no Explore screen or station directory (`app/src/full/.../AvailableDestinations.kt` removes it);
@@ -172,16 +172,16 @@ interstitial the visitor cannot click through.
 nothing here should be read as deploying anywhere else. Pages cannot set response headers, which is
 why `public/robots.txt` keeps `/play/` out of search results.
 
-**Mediagg Server** (the product of `mediagg-arr-stack`, called Mediagg Arr Stack until 2026-10-12; the URLs keep `arr-stack`) has a section on the home page (`#arr-stack`) and in the documentation
+**Mediagg Server** (called Mediagg Arr Stack until 2026-10-12; the URLs keep `arr-stack`) has a section on the home page (`#arr-stack`) and in the documentation
 (`content/documentation/arr-stack/`). Its pages quote two sources: the stack's own page and installer
-in mediagg-arr-stack (`server/.../Pages.kt`, `Help.kt`, `install.sh`), and the app's hand-off panel
+in Mediagg Server's source (`server/.../Pages.kt`, `Help.kt`, `install.sh`), and the app's hand-off panel
 (`ui/.../mediarr/ArrStackHandOff.kt` and the `arr_stack_*` strings in `:i18n`, which unlike the
 inherited strings are what the screen shows). They mention Mediagg on a TV because the stack's page
 tells people to use it there. Say macOS and Linux — not Windows — until that installer ships.
 
 `public/install.sh` is **Mediagg Server's installer**, served at `https://mediagg.app/install.sh`
 for `curl -fsSL https://mediagg.app/install.sh | sh`. It is a copy: the source is `install.sh` in
-mediagg-arr-stack, and a change is made there and copied here — never edited here first.
+Mediagg Server's source, and a change is made there and copied here — never edited here first.
 
 ## Credits
 
@@ -191,14 +191,3 @@ template's Jekyll structure has since been removed and the pages rewritten, but 
 licence and attribution stand.
 
 This repository started as a fork of an unrelated app's site. Nothing here describes that app.
-
-## Part of the Mediagg ecosystem
-
-This repository is one of several that make up Mediagg. **[mediagg-bible](https://github.com/m3ugoat/mediagg-bible)**
-is the maintenance handbook for all of them: every repository and how they depend on each other,
-how to run and release each one, the checks that keep them at par, and one changelog for the
-whole ecosystem. This repository's page there is
-[`docs/repos/mediagg-landing-page.md`](https://github.com/m3ugoat/mediagg-bible/blob/main/docs/repos/mediagg-landing-page.md).
-
-Every push to `master` and every `v*` tag is reported to the bible by
-`.github/workflows/report-to-bible.yml`. Before a release, run the bible's `scripts/check.sh`.
