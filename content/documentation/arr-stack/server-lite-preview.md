@@ -77,8 +77,8 @@ file's SHA-256 is beside each download.
 
 To watch and listen in a browser, open the server's address on any device on the same network.
 
-The Mediagg app must be version 1.0.24 or later, which is not on Google Play or the App Store yet. To pair one, press
-`Pair a device` on the server.
+The Mediagg app on Google Play works with it. Press `Pair a device` on the server, then scan or type the code in Mediagg. The
+iPhone and iPad app on the App Store cannot pair yet: use a browser there until it can.
 
 ## Open source
 
