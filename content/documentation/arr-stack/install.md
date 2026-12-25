@@ -21,6 +21,8 @@ The command above installs **Mediagg Server Lite**: one container that finds, do
 films, series and music in Mediagg, with nothing else to install. In a terminal the installer asks
 which edition, and Enter takes Mediagg Server Lite.
 
+A [preview of the next version](/documentation/arr-stack/server-lite-preview) is also there to try, on Android phones too.
+
 ## Mediagg Server
 
 **Mediagg Server** is the full edition: it installs Jellyfin, Emby or Plex, Navidrome, Audiobookshelf
