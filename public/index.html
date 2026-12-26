@@ -473,139 +473,61 @@ body{-webkit-font-smoothing:antialiased}
 <div class="wrap">
 <p class="lbl">Mediagg Server</p>
 <h2 class="h2">Don't have your own server set up? Install one with a single command.</h2>
-<p class="lead">Mediagg Server turns a Mac, Raspberry Pi or Linux computer into a home media server. It comes in two editions, and the installer asks which one you want.</p>
+<p class="lead">A home media server on a Mac or Linux computer, or on an Android phone. There are two to choose from.</p>
 
-<div class="grid2" style="margin-top: 40px; align-items: start">
-<article class="card" style="padding: 32px; background: #1D1B26; border-color: #4A4458">
+<div class="grid2" style="margin-top: 40px">
+<article class="card" style="padding: 32px; background: #1D1B26; border-color: #4A4458; display: flex; flex-direction: column; gap: 14px; min-width: 0">
 <h3 style="margin: 0; font-size: 22px">Mediagg Server Lite <span style="display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #4A4458; color: #E8DEF8; font-size: 12px; letter-spacing: .04em; vertical-align: middle">Recommended</span></h3>
-<p style="margin: 12px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">A single container that does everything a home media server needs, with no separate services to install or configure.</p>
-<ul class="facts" style="margin-top: 18px">
-<li><span><strong style="color: #E6E0E9">Films, series and music:</strong> streams to every Mediagg app, and converts a file when a device can't play its format.</span></li>
+<p style="margin: 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">One program that does everything itself, with no separate services to install or configure.</p>
+<ul class="facts" style="margin-top: 4px">
+<li><span><strong style="color: #E6E0E9">Films, series and music:</strong> plays on every paired device, and converts a file when a device can't play its format.</span></li>
 <li><span><strong style="color: #E6E0E9">Requests:</strong> discover new films and series, request them, and approve or decline requests from others.</span></li>
-<li><span><strong style="color: #E6E0E9">Downloads:</strong> finds a release, downloads it, then renames and files it in your library.</span></li>
+<li><span><strong style="color: #E6E0E9">Downloads:</strong> finds a release, downloads it, then files it in your library. Every search site is off until you turn it on.</span></li>
 <li><span><strong style="color: #E6E0E9">Your existing folders:</strong> reads the media you already have and never modifies it.</span></li>
 <li><span><strong style="color: #E6E0E9">Lightweight:</strong> under 500 MB of memory/RAM.</span></li>
 </ul>
-</article>
-<article class="card" style="padding: 32px">
-<h3 style="margin: 0; font-size: 22px">Mediagg Server</h3>
-<p style="margin: 12px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">For homes that also use third-party apps, or want to configure each service themselves. It installs, connects and manages approximately 12 services.</p>
-<ul class="facts" style="margin-top: 18px">
-<li><span><strong style="color: #E6E0E9">Installs the services you select:</strong> Jellyfin, Plex or Emby; Navidrome; Audiobookshelf; Sonarr, Radarr, Lidarr and Prowlarr; Bazarr; Seerr; qBittorrent.</span></li>
-<li><span><strong style="color: #E6E0E9">Connects them to each other:</strong> download clients, indexers, libraries and requests are configured automatically.</span></li>
-<li><span><strong style="color: #E6E0E9">Creates user accounts across every service:</strong> each user gets their own sign-in, library access and age rating.</span></li>
-<li><span><strong style="color: #E6E0E9">Repairs broken connections</strong> between services from the dashboard.</span></li>
-</ul>
-</article>
-</div>
-<p style="margin: 24px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55"><strong style="color: #E6E0E9">Both editions:</strong> one dashboard for media folders, users, devices and updates. Devices pair with a code or QR code.</p>
-
-<h3 style="margin: 64px 0 0; font-size: 26px">Setup</h3>
-<ol style="list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px">
-<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">1</span><strong style="font-size: 18px">Install</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Run one command, then select an edition.</span></li>
-<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">2</span><strong style="font-size: 18px">Add media</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Select the folders that contain your films, series and music. Mediagg reads them and never modifies them.</span></li>
-<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">3</span><strong style="font-size: 18px">Add devices</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Pair phones and TVs with a code or QR code. Add users with individual sign-ins and age ratings.</span></li>
-</ol>
-<div class="card" style="margin-top: 20px; padding: 32px; display: flex; flex-direction: column; gap: 14px">
-<p style="margin: 0; font-weight: 600; font-size: 17px">Install</p>
-<code class="cmd">curl -fsSL https://mediagg.app/install.sh | sh</code>
-<p style="margin: 4px 0 0; color: #938F99; font-size: 14px">On a computer with neither edition it asks which; Enter installs Mediagg Server Lite. On a computer with one, it updates that one.</p>
-</div>
-<div class="grid2" style="margin-top: 20px">
-<div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 14px; min-width: 0">
-<p style="margin: 0; font-weight: 600; font-size: 19px">Mediagg Server Lite</p>
-<p style="margin: 4px 0 0; font-weight: 600; font-size: 15px; color: #CAC4D0">Install or update</p>
-<code class="cmd">curl -fsSL https://mediagg.app/install.sh | sh -s -- --lite</code>
-<p style="margin: 4px 0 0; font-weight: 600; font-size: 15px; color: #CAC4D0">Uninstall</p>
-<code class="cmd">curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite</code>
-<p style="margin: 4px 0 0; color: #CAC4D0; font-size: 15px; line-height: 1.5">Its own command, once added: <code style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #E6E0E9">mediagg-server-lite</code> with status, start, stop, update or uninstall.</p>
-</div>
-<div class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 14px; min-width: 0">
-<p style="margin: 0; font-weight: 600; font-size: 19px">Mediagg Server</p>
-<p style="margin: 4px 0 0; font-weight: 600; font-size: 15px; color: #CAC4D0">Install or update</p>
-<code class="cmd">curl -fsSL https://mediagg.app/install.sh | sh -s -- --full</code>
-<p style="margin: 4px 0 0; font-weight: 600; font-size: 15px; color: #CAC4D0">Uninstall</p>
-<code class="cmd">curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --full</code>
-<p style="margin: 4px 0 0; color: #CAC4D0; font-size: 15px; line-height: 1.5">Its own command, once added: <code style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #E6E0E9">mediagg-server</code> with status, start, stop, update or uninstall.</p>
-</div>
-</div>
-<p style="margin: 16px 0 0; color: #938F99; font-size: 14px">Uninstalling keeps your films, series and music unless you say otherwise. <a href="/documentation/arr-stack/install#commands" style="color: #D0BCFF">Every command</a>, including status, stop and start.</p>
-<div id="server-lite-preview" class="card" style="margin-top: 20px; padding: 32px; display: flex; flex-direction: column; gap: 14px; min-width: 0">
-<p style="margin: 0; font-weight: 600; font-size: 19px">The new Mediagg Server Lite <span style="display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #4A4458; color: #E8DEF8; font-size: 12px; letter-spacing: .04em; vertical-align: middle">Preview</span></p>
-<p style="margin: 0; color: #CAC4D0; font-size: 15px; line-height: 1.5">An early version of the next Mediagg Server Lite, for Mac, Linux and Android phones. It runs beside the one above, and nothing is moved between them.</p>
 <p style="margin: 4px 0 0; font-weight: 600; font-size: 15px; color: #CAC4D0">Mac or Linux</p>
 <code class="cmd">curl -fsSL https://mediagg.app/server-lite.sh | sh</code>
 <p style="margin: 4px 0 0; font-weight: 600; font-size: 15px; color: #CAC4D0">Android 11 and later</p>
-<div style="display: flex; flex-wrap: wrap; gap: 12px"><a class="btn s" href="/documentation/arr-stack/server-lite-preview/#on-android">Install on Android</a><a class="btn s" href="/documentation/arr-stack/server-lite-preview/">Guide</a></div>
-</div>
-<div id="server-preview" class="card" style="margin-top: 20px; padding: 32px; display: flex; flex-direction: column; gap: 14px; min-width: 0">
-<p style="margin: 0; font-weight: 600; font-size: 19px">The new Mediagg Server <span style="display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #4A4458; color: #E8DEF8; font-size: 12px; letter-spacing: .04em; vertical-align: middle">Preview</span></p>
-<p style="margin: 0; color: #CAC4D0; font-size: 15px; line-height: 1.5">An early version of the next Mediagg Server, for Mac and Linux. It runs beside the one above, and nothing is moved between them.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px"><a class="btn s" href="/documentation/arr-stack/install/#on-android">Install on Android</a></div>
+</article>
+<article class="card" style="padding: 32px; display: flex; flex-direction: column; gap: 14px; min-width: 0">
+<h3 style="margin: 0; font-size: 22px">Mediagg Server</h3>
+<p style="margin: 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">For homes that want audiobooks too, or use other apps. It installs, connects and manages the services you choose.</p>
+<ul class="facts" style="margin-top: 4px">
+<li><span><strong style="color: #E6E0E9">Installs the services you select:</strong> Jellyfin, Plex or Emby; Navidrome; Audiobookshelf; Sonarr, Radarr, Lidarr and Prowlarr; Bazarr; Seerr; qBittorrent.</span></li>
+<li><span><strong style="color: #E6E0E9">Connects them to each other:</strong> download clients, search sites, libraries and requests are configured automatically.</span></li>
+<li><span><strong style="color: #E6E0E9">One username and password:</strong> for the server and the services on it.</span></li>
+<li><span><strong style="color: #E6E0E9">Works with other apps:</strong> the ones made for Jellyfin, Plex, Emby, Navidrome and Audiobookshelf.</span></li>
+</ul>
+<p style="margin: 4px 0 0; font-weight: 600; font-size: 15px; color: #CAC4D0">Mac or Linux</p>
 <code class="cmd">curl -fsSL https://mediagg.app/server.sh | sh</code>
-<div style="display: flex; flex-wrap: wrap; gap: 12px"><a class="btn s" href="/documentation/arr-stack/server-preview/">Guide</a></div>
+</article>
 </div>
+<p style="margin: 16px 0 0; color: #938F99; font-size: 14px">Early versions, 0.1. Run the same command again to update. <a href="/documentation/arr-stack/install#commands" style="color: #D0BCFF">Every command</a>, including status, stop, start and uninstall. Uninstalling keeps your media.</p>
 
-<h3 style="margin: 64px 0 0; font-size: 26px">Editions</h3>
-<div class="grid2" style="margin-top: 24px">
-<article class="card" style="padding: 36px; display: flex; flex-direction: column; background: #1D1B26; border-color: #4A4458">
-<p style="margin: 0; font-size: 13px; color: #B6E3F5; text-transform: uppercase; letter-spacing: .06em; font-weight: 600">Recommended · Small enough for a Pi</p>
-<h3 style="margin: 10px 0 0; font-size: 30px">Mediagg Server Lite</h3>
-<p style="margin: 14px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">One container, with the Mediagg app as its only screen. It finds a title, lets you choose the release, downloads it, files it and plays it.</p>
-<ul class="facts" style="margin-top: 22px">
-<li>Films, series and music to every Mediagg app</li>
-<li>Reads the folders you already have, and never writes to them</li>
-<li>Scan for media whenever you move things</li>
-<li>Calendar, Discover and trailers</li>
-</ul>
-<p style="margin: auto 0 0; padding-top: 28px; color: #938F99; font-size: 14px">One container · under 500 MB of memory/RAM</p>
-</article>
-<article class="card" style="padding: 36px; display: flex; flex-direction: column">
-<p style="margin: 0; font-size: 13px; color: #938F99; text-transform: uppercase; letter-spacing: .06em; font-weight: 600">Everything, connected</p>
-<h3 style="margin: 10px 0 0; font-size: 30px">Mediagg Server</h3>
-<p style="margin: 14px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55">The services you choose, each set up and joined to the others, with a dashboard for the household.</p>
-<ul class="facts" style="margin-top: 22px">
-<li>Jellyfin, Plex or Emby; Navidrome; Audiobookshelf</li>
-<li>If you want: Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, Bazarr, Seerr</li>
-<li>People with their own sign-in and age rating</li>
-<li>Pair a phone or TV with a six-digit code or a QR code</li>
-<li>Downloads and Requests pages: approve, pause, or find another release</li>
-<li>Media folders: one mount location, a folder browser, Scan all now</li>
-<li>Share outside your network with tailcat</li>
-<li>Mediagg in the browser, signed in to everything</li>
-</ul>
-<p style="margin: auto 0 0; padding-top: 28px; color: #938F99; font-size: 14px">About 12 services · 1.6 GB of memory</p>
-</article>
-</div>
-<h3 style="margin: 64px 0 0; font-size: 26px">Compare editions</h3>
+<h3 style="margin: 64px 0 0; font-size: 26px">Setup</h3>
+<ol style="list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px">
+<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">1</span><strong style="font-size: 18px">Install</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Run one command. It asks for a drive or folder for your media, and a username and password.</span></li>
+<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">2</span><strong style="font-size: 18px">Set up</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Open the address it prints. Choose the services, and add the folders that hold your films, series and music.</span></li>
+<li class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #4A4458; color: #E8DEF8; display: flex; align-items: center; justify-content: center; font-weight: 700">3</span><strong style="font-size: 18px">Add devices</strong><span style="color: #CAC4D0; font-size: 15px; line-height: 1.5">Pair phones and TVs with a code or QR code. Add people and guests with devices of their own.</span></li>
+</ol>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px"><a class="btn s" href="/documentation/arr-stack/">Read the guide</a></div>
+
+<h3 style="margin: 64px 0 0; font-size: 26px">Compare</h3>
 <div class="card" style="margin-top: 24px; padding: 8px 16px; overflow-x: auto">
 <table class="m" style="min-width: 640px">
-<thead><tr><th scope="col"></th><th scope="col">Mediagg Server Lite <span style="display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #4A4458; color: #E8DEF8; font-size: 11px; letter-spacing: .04em">Recommended</span></th><th scope="col">Mediagg Server</th></tr></thead>
+<thead><tr><th scope="col"></th><th scope="col">Mediagg Server Lite</th><th scope="col">Mediagg Server</th></tr></thead>
 <tbody>
+<tr><td>Runs on</td><td>Mac, Linux, Android</td><td>Mac, Linux</td></tr>
 <tr><td>Client apps</td><td>Mediagg</td><td>Mediagg, or third-party clients for Jellyfin, Plex, Emby, Subsonic and Audiobookshelf</td></tr>
 <tr><td>Films and series</td><td>Built in</td><td>Jellyfin, Plex or Emby</td></tr>
 <tr><td>Music</td><td>Built in</td><td>Navidrome</td></tr>
 <tr><td>Audiobooks and podcasts</td><td class="no">Not included</td><td>Audiobookshelf</td></tr>
 <tr><td>Requests and downloads</td><td>Built in</td><td>Seerr, Sonarr, Radarr and other services</td></tr>
-<tr><td>Deployment</td><td>Single container</td><td>Approximately 12 services</td></tr>
-<tr><td>Memory</td><td>Under 500 MB</td><td>Approximately 1.6 GB</td></tr>
-<tr><td>Recommended for</td><td>Low-memory devices such as Raspberry Pi</td><td>Compatibility with third-party apps and per-service configuration</td></tr>
+<tr><td>Memory</td><td>Under 500 MB</td><td>4 GB set aside for it on a Mac</td></tr>
 </tbody>
 </table>
-</div>
-<p style="margin: 24px 0 0; color: #CAC4D0; font-size: 16px; line-height: 1.55"><strong style="color: #E6E0E9">Remote access:</strong> share your server outside your local network with tailcat. Each link pairs one device and is single use.</p>
-
-<h3 style="margin: 72px 0 0; font-size: 26px">Mediagg Server Lite dashboard</h3>
-<p style="margin: 10px 0 0; color: #CAC4D0; font-size: 16px">Folders, devices, people and the engine, from any browser on your network.</p>
-<div class="pair">
-<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/lite-dashboard-home.webp" alt="Mediagg Server Lite dashboard Home" class="tv"><figcaption class="cap">Home</figcaption></figure>
-<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/lite-dashboard-add-device.webp" alt="Devices: Add a device with a QR code and pairing code" class="tv"><figcaption class="cap">Devices</figcaption></figure>
-</div>
-
-<h3 style="margin: 72px 0 0; font-size: 26px">Mediagg Server dashboard</h3>
-<p style="margin: 10px 0 0; color: #CAC4D0; font-size: 16px">Every service in one place: turn each on or off, and see what it is doing.</p>
-<div class="pair">
-<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/server-dashboard-home.webp" alt="Mediagg Server dashboard Home" class="tv"><figcaption class="cap">Home</figcaption></figure>
-<figure><img loading="lazy" width="1600" height="1000" src="/screens/site/server-dashboard-films-series.webp" alt="Films and Series services" class="tv"><figcaption class="cap">Films &amp; Series</figcaption></figure>
 </div>
 
 </div>
@@ -630,7 +552,6 @@ body{-webkit-font-smoothing:antialiased}
 <tr><td>Picture in picture</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
 <tr><td>Keyboard shortcuts</td><td class="no">No</td><td>iPad with a keyboard</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
 <tr><td>Backup to a file</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
-<tr><td>A friend's server, shared through tailcat</td><td class="yes">Yes</td><td class="no">Not yet</td><td class="no">Not yet</td><td class="no">Not yet</td><td class="no">Not yet</td></tr>
 <tr><td>Downloads for offline</td><td class="yes">Yes</td><td class="yes">Yes</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
 <tr><td>Casting</td><td>Chromecast, DLNA</td><td>AirPlay</td><td class="no">No</td><td class="no">No</td><td class="no">No</td></tr>
 </tbody>

@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Films and series you already have — Mediagg documentation</title>
-<meta name="description" content="Coming from an old Jellyfin, or a drive of films? Use them where they are — nothing is moved.">
+<title>Media you already have — Mediagg documentation</title>
+<meta name="description" content="Films, series and music in folders of your own, played from where they are.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b0d10">
 <link rel="canonical" href="https://mediagg.app/documentation/arr-stack/films-you-already-have">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/mediagg.png">
 <link rel="apple-touch-icon" href="/icons/mediagg.png">
-<meta property="og:title" content="Films and series you already have — Mediagg documentation">
-<meta property="og:description" content="Coming from an old Jellyfin, or a drive of films? Use them where they are — nothing is moved.">
+<meta property="og:title" content="Media you already have — Mediagg documentation">
+<meta property="og:description" content="Films, series and music in folders of your own, played from where they are.">
 <meta property="og:image" content="/icons/og.png">
 <!-- The one place on this site with an external stylesheet. Every other page carries its CSS
      inline, which is right for five hand-written pages and wrong for fifty generated ones: the
@@ -50,9 +50,9 @@
 <ul><li><a class="" href="/documentation/media-servers/add-a-server">Adding a server</a></li><li><a class="" href="/documentation/media-servers/try-a-demo-server">Trying a demo server</a></li><li><a class="" href="/documentation/media-servers/browsing-a-server">Browsing a server</a></li><li><a class="" href="/documentation/media-servers/one-library-many-servers">One library, several servers</a></li><li><a class="" href="/documentation/media-servers/mixes">Mixes</a></li><li><a class="" href="/documentation/media-servers/reading-a-book">Reading a book</a></li></ul>
 </div>
 <div class="sbsec open">
-<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
 <a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server-lite">Mediagg Server Lite</a>
-<ul><li><a class="" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/server-lite-preview">The new Mediagg Server Lite (preview)</a></li><li><a class="" href="/documentation/arr-stack/server-preview">The new Mediagg Server (preview)</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="" href="/documentation/arr-stack/people">People</a></li><li><a class="on" href="/documentation/arr-stack/films-you-already-have">Films and series you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
+<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
+<ul><li><a class="" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="" href="/documentation/arr-stack/people">People and guests</a></li><li><a class="on" href="/documentation/arr-stack/films-you-already-have">Media you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
 </div>
 <div class="sbsec">
 <a class="sbtitle" href="/documentation/playback">Playback</a>
@@ -71,45 +71,28 @@
 <ul><li><a class="" href="/documentation/help/nothing-plays">Something will not play</a></li><li><a class="" href="/documentation/help/a-feed-will-not-refresh">A subscription will not refresh</a></li><li><a class="" href="/documentation/help/episodes-are-missing">Episodes have disappeared</a></li><li><a class="" href="/documentation/help/a-server-will-not-sign-in">A server will not sign in</a></li><li><a class="" href="/documentation/help/downloads-do-not-start">Downloads will not start</a></li><li><a class="" href="/documentation/help/report-a-problem">Reporting a problem</a></li></ul>
 </div></div></details></nav>
 <article class="doc">
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>Films and series you already have</span></nav>
-<h1>Films and series you already have</h1>
-<p class="sub">Coming from an old Jellyfin, or a drive of films? Use them where they are — nothing is moved.</p>
-<p>If you already have films or series — in an old Jellyfin's folders, on a drive — the server uses them <strong>where they are</strong>. Nothing is moved, copied, renamed or deleted. It points Jellyfin at the folder, and Radarr and Sonarr too, so nothing you have is downloaded again.</p>
-<h2 id="find-the-folder">Find the folder</h2>
-<p>In your old Jellyfin, open <strong>Dashboard → Libraries</strong>: each library shows the folder it reads. Your films and series are there. Jellyfin's own settings folder holds only its database, not the films.</p>
-<p>Give the folder that holds <strong>a folder for each film or series</strong>, named the way Jellyfin names them:</p>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>Media you already have</span></nav>
+<h1>Media you already have</h1>
+<p class="sub">Films, series and music in folders of your own, played from where they are.</p>
+<p>The server can read folders you already have. <strong>It never changes them</strong>: nothing in them is moved, renamed, written or deleted.</p>
+<h2 id="adding-a-folder">Adding a folder</h2>
+<p>The folder must be in the media location you gave when installing. On Android it can be anywhere on the phone, an SD card or a USB drive, once <code>Allow all files</code> is on.</p>
+<ol class="steps"><li>Open <code>Storage</code> and press <code>Add folder</code>. In Mediagg Server Lite, <code>Add read-only folder</code> on the <code>Library</code> page does the same.</li><li>Open the drive, then the folder.</li><li>With Mediagg Server, choose what is in it: <code>Films</code>, <code>Series</code>, <code>Music</code>, <code>Audiobooks</code> or <code>Podcasts</code>. Only the kinds an installed service plays are listed.</li><li>Press <code>Add this folder</code>.</li></ol>
+<p><code>Remove</code> takes a folder out of the library. Its files stay where they are.</p>
+<p>If you gave no media location, or another one, run the install command again with <code>--location</code> and the folder that holds your media:</p>
+<pre><code>curl -fsSL https://mediagg.app/server-lite.sh | sh -s -- --location /path/to/folder</code></pre>
+<h2 id="names-that-are-recognised">Names that are recognised</h2>
+<p>A folder for each film or series, with the year, is the surest:</p>
 <pre><code>Films/
   Inception (2010)/Inception (2010).mkv
-  The Matrix (1999)/The Matrix (1999).mkv
 Series/
   Breaking Bad/Season 01/Breaking Bad - S01E01 - Pilot.mkv</code></pre>
-<p>To copy a folder's path: on a Mac, select it in Finder and press ⌥⌘C; on Linux, <code>cd</code> into it in a terminal and run <code>pwd</code>.</p>
-<h2 id="while-setting-up">While setting up</h2>
-<p>When the install command asks which drive or folder the server may use, give the one your media is in — <code>/mnt/nvme/files</code>, say. Setting up does not ask about the folders inside it: the server makes its own beside them — <code>movies</code>, <code>tv</code>, <code>music</code> and the rest, or <code>movies-2</code> where <code>movies</code> is taken — and new films, episodes and albums go into those. Your own folders are added once it is set up.</p>
-<h2 id="adding-a-folder">Adding a folder</h2>
-<p>On the dashboard, open <code>Media folders</code>. Under <code>Add a folder</code>, choose what it holds — <code>Films</code>, <code>Series</code>, <code>Music</code>, <code>Audiobooks</code> or <code>Podcasts</code> — give the <code>Folder</code>, which suggests the folders there as you type, and press <code>Add</code>. Add as many as you like, of each kind.</p>
-<p><code>Media folders</code> lists every kind with its folders: the server's own first — <code>Radarr saves here</code>, say, or <code>new ones go here</code> — then the ones you added.</p>
-<h2 id="what-happens-to-each-folder">What happens to each folder</h2>
-<ul><li><strong>Jellyfin</strong> — or Emby, or Plex — adds it to its <code>Films</code> or <code>Series</code> library, beside the server's own folder, and from there it is in Mediagg. <strong>Navidrome</strong> plays a music folder, and <strong>Audiobookshelf</strong> an audiobooks or podcasts one.</li><li><strong>Radarr or Sonarr</strong> looks up each film or series in it. A name with its year, <code>Inception (2010)</code>, or with an id, <code>Inception (2010) [tmdbid-27205]</code>, matches surely; anything less certain is left for you rather than guessed. The progress card says how many were recognised and names the rest — finish those in Radarr → Movies → Library Import, or Sonarr → Series → Library Import.</li><li><strong>A folder you add is played as it is.</strong> Radarr and Sonarr know what is in it, so nothing there is downloaded again, but they never look for anything missing there or download into it — new films and episodes go into the server's own folder. A music folder is played by Navidrome and not given to Lidarr at all.</li><li><strong>Bazarr</strong>, if you have it, can add subtitles to them.</li></ul>
-<p><code>Repair everything</code>, under <code>Settings</code>, looks at the folder again and adds anything new, without adding anything twice.</p>
-<h2 id="files-not-recognised-mediagg-server-lite">Files not recognised (Mediagg Server Lite)</h2>
-<p>Mediagg Server Lite looks up each file by its name, and its folder's, on TMDB. Where several series share a name, a country in it picks one: <code>The Office (US)</code> — or <code>(UK)</code>, <code>(AU)</code>, <code>(CA)</code>, <code>(NZ)</code>, <code>(IE)</code>, or <code>.US.</code> in a release name — is that country's series.</p>
-<p>A file it could not recognise is kept, and still played:</p>
-<ul><li><strong>In Mediagg</strong>, on every device, TVs included, it is on the <strong><code>Unsorted</code></strong> shelf of the server's page — a card for each folder — for everyone who signs in. It plays like a film, with resume and played marks.</li><li><strong>On the dashboard</strong>, <code>Media folders</code> shows <code>N not recognised ›</code> under its folder, with why for each file.</li></ul>
-<h3 id="identify-on-the-dashboard">Identify on the dashboard</h3>
-<p>Open <code>N not recognised ›</code>. The files are listed by folder, each with a tick box. Tick the ones that are one film or one series and press <code>Identify…</code>; a folder of several has <code>Identify all in this folder…</code>, for all of its files.</p>
-<p>The dialog searches TMDB, starting from the title the first file's name says. Press <code>Identify as this</code> beside the right one. A film's files are identified as that film; a series' files as the episode each one's name (<code>S05E01</code>) or <code>Season 05</code> folder says. The dialog then says <code>Identified as</code> the title, how many were — <code>3 of 4 identified.</code> — and, for each file, its episode or why not, such as <code>Say which episode: the file's name does not (S01E02).</code></p>
-<h3 id="identify-in-mediagg">Identify in Mediagg</h3>
-<p>As the server's administrator, in Mediagg on a phone, iPhone, Mac or in the browser (not on a TV):</p>
-<ul><li><strong>Several at once</strong>: on the server's page, <code>Unmatched files</code> lists the files by folder, each to tick. <code>Identify…</code> takes the ticked ones, and <code>Identify all in this folder</code> a whole folder. One search names them all, then Mediagg says how many were — <code>3 of 4 identified</code> — with each file's episode or why not. <code>Say which episode</code> beside a series' file whose name says none asks for its <code>Season</code> and <code>Episode</code>.</li><li><strong>One file or folder</strong> on the <code>Unsorted</code> shelf: open it, and <code>Identify…</code> is in its menu.</li></ul>
-<p>Once a file is identified, it is in the library as the film or episode, and where anyone stopped watching it moves there too. <strong>Nothing on disk is renamed or moved.</strong></p>
-<h2 id="stopping">Stopping</h2>
-<p><code>Stop using</code>, beside the folder, takes its films or series out of the library. <strong>The files stay where they are</strong>, as they were before.</p>
-<p>If a folder is on a drive that is unplugged, the dashboard says <code>A folder of your films or series is not there</code>, and the services that use it stop until it is back — plug it in and press <code>Repair everything</code>, or stop using it.</p>
-<h2 id="what-does-not-come-across">What does not come across</h2>
-<p>Your old Jellyfin's <strong>watch history, played marks and users</strong>. The files come across; this Jellyfin starts fresh.</p>
-<p>In Mediagg, forget the old server so it does not show twice: <code>Media servers</code> → <code>Manage servers</code> → its menu → <code>Forget this server</code>. Then pair your devices with the server, as in <a href="/documentation/arr-stack/phone-and-tv">Your devices</a>.</p>
-<div class="pnav"><a class="pn prev" href="/documentation/arr-stack/people"><b>Previous</b>People</a><a class="pn next" href="/documentation/arr-stack/everyday"><b>Next</b>Using it day to day</a></div>
+<h2 id="files-that-are-not-recognised">Files that are not recognised</h2>
+<p>Mediagg Server Lite looks up each file by its name. One it does not recognise is kept, and can still be played: in Mediagg it is on the <code>Unsorted</code> shelf of the server's page.</p>
+<p>To identify files on the server, open <code>Library</code> and press <code>not recognised ›</code>. Tick the files of one film or one series and press <code>Identify…</code>, or press <code>Identify all in this folder…</code>. Choose the title from those found on TMDB with <code>Identify as this</code>.</p>
+<p>A file of a series is identified by the episode its name (<code>S05E01</code>) or <code>Season</code> folder says. Nothing on disk is renamed or moved.</p>
+<p>In Mediagg, <code>Identify…</code> is in the menu of a file on the <code>Unsorted</code> shelf, for whoever manages the server.</p>
+<div class="pnav"><a class="pn prev" href="/documentation/arr-stack/people"><b>Previous</b>People and guests</a><a class="pn next" href="/documentation/arr-stack/everyday"><b>Next</b>Using it day to day</a></div>
 </article>
 </main>
 

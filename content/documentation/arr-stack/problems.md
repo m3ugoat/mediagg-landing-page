@@ -1,71 +1,60 @@
 ---
 title: Problems and removing it
-summary: A step that failed, a missing drive, a phone that cannot reach it, and taking it all away.
+summary: A device that cannot find the server, a service that does not work, a drive that is away, and removing it all.
 order: 50
 ---
 
-## A step failed, or a connection shows ✗
+## My device cannot find the server
 
-Open `Settings` and press `Repair everything`, beside `Connections`. It starts anything that is not
-running, sets each service up again and remakes every connection — without resetting anything that
-already works. If the same step fails again, `Details`, in the progress card, says why. Fix what it
-says and repair again; nothing that worked is undone.
+- Is the computer on, and awake?
+- Are both on the same network? A guest Wi-Fi is often kept apart from the rest.
+- Type the address yourself. `Devices` shows it as `Server address`, and so does `--status`: see
+  [Commands](/documentation/arr-stack/install#commands).
+- Has the computer's address changed? Run the install command again: the server reads the address when it runs. Reserving the computer's
+  address in your router stops it changing.
 
-## `Your media folder is not there`
+## My code is not accepted
 
-The folder for your films and series cannot be reached — usually because it is on an external drive
-that is not plugged in, or was renamed. The services that use it stop until it is back. Plug the drive
-in, with the same name, then press `Repair everything`. The dashboard keeps working either way.
+A code works once and expires. Press `New code` under `Devices` and use that one.
 
-## My phone cannot reach the server
+If Mediagg says the server is newer than this version of Mediagg, update the app and try again.
 
-- Is the computer awake? See `Keep this computer awake` in
-  [Using it day to day](/documentation/arr-stack/everyday).
-- Are the phone and the computer on the same network?
-- Did you press `Open to my home network`, under `Devices`?
-- Did the computer's address change? A paired device finds it again the next time Mediagg starts.
+## A service in Mediagg Server does not work
 
-## Why does it say my drive cannot link files?
+Open `Services`. A service that failed says why: press `Try again`. If two services do not work together, open `Connections` and
+press `Repair`. Nothing that works is undone.
 
-A finished download is normally linked into your library: one file in two places, using its space
-once. Drives formatted as exFAT, and network drives, cannot do that, so each download is copied and
-takes its space twice. Everything still works; a drive formatted as APFS on a Mac, or ext4 on Linux,
-avoids it.
+## Nothing is found to download
 
-## Is opening it to my home network safe?
+Open `Search sites`. At least one must be on, and answering.
 
-It opens the services to your home network, not the internet, and every service asks for your
-password. Two limits to know: the pages are plain HTTP, so a password typed on your phone crosses your
-Wi-Fi unencrypted, and anyone on your network can see the sign-in pages. On a home network you trust,
-that is reasonable. `Limit to this computer`, under `Devices`, closes it again — and devices
-stop reaching your server.
+## A drive is not there
 
-Your devices never need the dashboard — the code does it.
+`Storage` says `Not connected` beside a folder whose drive is away. Connect the drive again, under the same name.
+
+## Is it safe on my home network?
+
+The server is reached from your home network, not from the internet, and asks every device to join or sign in. Its pages are plain HTTP, so a
+password typed in a browser crosses your network unencrypted. Use it on a network you trust.
+
+Mediagg Server controls Docker on the computer it runs on, to install its services.
 
 ## Removing it
 
-**One service:** under `Settings`, in `All services`, its `•••` →
-`Uninstall, keep settings` or `Uninstall and delete settings`. A switch in your library does the same
-for what it turned on.
-
-**A whole edition:** each edition removes only itself, with everything it added. For Mediagg Server Lite:
+For Mediagg Server Lite:
 
 ```
-curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite
+curl -fsSL https://mediagg.app/server-lite.sh | sh -s -- --uninstall
 ```
 
 For Mediagg Server:
 
 ```
-curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --full
+curl -fsSL https://mediagg.app/server.sh | sh -s -- --uninstall
 ```
 
-With the edition's command added, `mediagg-server-lite uninstall` or `mediagg-server uninstall` does the
-same. `Settings` › `Commands` shows the command to copy. With both editions on the computer,
-`--uninstall` alone asks which; `--uninstall --all` removes both.
-[Commands](/documentation/arr-stack/install#commands) lists every command.
+Your media stays. On Android, uninstall the app: media in `MediaggServerLite` stays, and media in the app's own folder is removed.
 
-It asks once whether to delete your films, series and music too; No keeps them. Folders you added
-are never deleted. On a Mac, Mediagg's engine goes only with the last edition. On Linux, removing Docker is offered
-only when Mediagg installed it and nothing else uses it. On a Mac, remove Docker Desktop from Applications if you
-used it and nothing else does.
+## Still stuck?
+
+[Report a problem](https://github.com/m3ugoat/mediagg-releases/issues).

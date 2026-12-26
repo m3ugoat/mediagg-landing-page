@@ -172,16 +172,16 @@ interstitial the visitor cannot click through.
 nothing here should be read as deploying anywhere else. Pages cannot set response headers, which is
 why `public/robots.txt` keeps `/play/` out of search results.
 
-**Mediagg Server** (called Mediagg Arr Stack until 2026-10-12; the URLs keep `arr-stack`) has a section on the home page (`#arr-stack`) and in the documentation
-(`content/documentation/arr-stack/`). Its pages quote two sources: the stack's own page and installer
-in Mediagg Server's source (`server/.../Pages.kt`, `Help.kt`, `install.sh`), and the app's hand-off panel
-(`ui/.../mediarr/ArrStackHandOff.kt` and the `arr_stack_*` strings in `:i18n`, which unlike the
-inherited strings are what the screen shows). They mention Mediagg on a TV because the stack's page
-tells people to use it there. Say macOS and Linux — not Windows — until that installer ships.
+**Mediagg Server Lite** and **Mediagg Server** (0.1, on the servable shell) have a section on the home page (`#server`), a page
+(`/server/`) and the guide (`content/documentation/arr-stack/`). The guide keeps the `arr-stack` address because the apps in the
+stores open it. Its pages quote the servers' own pages (`servable-shell`'s `shell-core/.../manager`, `mediagg-server-full`'s
+`full-manager`, `mediagg-server-lite`'s `lite-manager`), their installers, and the app's `arr_stack_*` strings. The link to Lite's
+Android app names its version: change it with each release.
 
-`public/install.sh` is **Mediagg Server's installer**, served at `https://mediagg.app/install.sh`
-for `curl -fsSL https://mediagg.app/install.sh | sh`. It is a copy: the source is `install.sh` in
-Mediagg Server's source, and a change is made there and copied here — never edited here first.
+`public/server-lite.sh` and `public/server.sh` are their installers. Both are made by `servable-shell/release.sh`: never edited here.
+
+`public/install.sh` is the installer of the servers before these, a copy of `install.sh` in `mediagg-arr-stack`. No page links to it. It is
+served so that a computer that still has one of them can update or remove it.
 
 ## Credits
 

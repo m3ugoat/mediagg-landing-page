@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Problems and removing it — Mediagg documentation</title>
-<meta name="description" content="A step that failed, a missing drive, a phone that cannot reach it, and taking it all away.">
+<meta name="description" content="A device that cannot find the server, a service that does not work, a drive that is away, and removing it all.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b0d10">
 <link rel="canonical" href="https://mediagg.app/documentation/arr-stack/problems">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/mediagg.png">
 <link rel="apple-touch-icon" href="/icons/mediagg.png">
 <meta property="og:title" content="Problems and removing it — Mediagg documentation">
-<meta property="og:description" content="A step that failed, a missing drive, a phone that cannot reach it, and taking it all away.">
+<meta property="og:description" content="A device that cannot find the server, a service that does not work, a drive that is away, and removing it all.">
 <meta property="og:image" content="/icons/og.png">
 <!-- The one place on this site with an external stylesheet. Every other page carries its CSS
      inline, which is right for five hand-written pages and wrong for fifty generated ones: the
@@ -50,9 +50,9 @@
 <ul><li><a class="" href="/documentation/media-servers/add-a-server">Adding a server</a></li><li><a class="" href="/documentation/media-servers/try-a-demo-server">Trying a demo server</a></li><li><a class="" href="/documentation/media-servers/browsing-a-server">Browsing a server</a></li><li><a class="" href="/documentation/media-servers/one-library-many-servers">One library, several servers</a></li><li><a class="" href="/documentation/media-servers/mixes">Mixes</a></li><li><a class="" href="/documentation/media-servers/reading-a-book">Reading a book</a></li></ul>
 </div>
 <div class="sbsec open">
-<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
 <a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server-lite">Mediagg Server Lite</a>
-<ul><li><a class="" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/server-lite-preview">The new Mediagg Server Lite (preview)</a></li><li><a class="" href="/documentation/arr-stack/server-preview">The new Mediagg Server (preview)</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="" href="/documentation/arr-stack/people">People</a></li><li><a class="" href="/documentation/arr-stack/films-you-already-have">Films and series you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="on" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
+<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
+<ul><li><a class="" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="" href="/documentation/arr-stack/people">People and guests</a></li><li><a class="" href="/documentation/arr-stack/films-you-already-have">Media you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="on" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
 </div>
 <div class="sbsec">
 <a class="sbtitle" href="/documentation/playback">Playback</a>
@@ -73,26 +73,29 @@
 <article class="doc">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>Problems and removing it</span></nav>
 <h1>Problems and removing it</h1>
-<p class="sub">A step that failed, a missing drive, a phone that cannot reach it, and taking it all away.</p>
-<h2 id="a-step-failed-or-a-connection-shows">A step failed, or a connection shows ✗</h2>
-<p>Open <code>Settings</code> and press <code>Repair everything</code>, beside <code>Connections</code>. It starts anything that is not running, sets each service up again and remakes every connection — without resetting anything that already works. If the same step fails again, <code>Details</code>, in the progress card, says why. Fix what it says and repair again; nothing that worked is undone.</p>
-<h2 id="your-media-folder-is-not-there"><code>Your media folder is not there</code></h2>
-<p>The folder for your films and series cannot be reached — usually because it is on an external drive that is not plugged in, or was renamed. The services that use it stop until it is back. Plug the drive in, with the same name, then press <code>Repair everything</code>. The dashboard keeps working either way.</p>
-<h2 id="my-phone-cannot-reach-the-server">My phone cannot reach the server</h2>
-<ul><li>Is the computer awake? See <code>Keep this computer awake</code> in <a href="/documentation/arr-stack/everyday">Using it day to day</a>.</li><li>Are the phone and the computer on the same network?</li><li>Did you press <code>Open to my home network</code>, under <code>Devices</code>?</li><li>Did the computer's address change? A paired device finds it again the next time Mediagg starts.</li></ul>
-<h2 id="why-does-it-say-my-drive-cannot-link-files">Why does it say my drive cannot link files?</h2>
-<p>A finished download is normally linked into your library: one file in two places, using its space once. Drives formatted as exFAT, and network drives, cannot do that, so each download is copied and takes its space twice. Everything still works; a drive formatted as APFS on a Mac, or ext4 on Linux, avoids it.</p>
-<h2 id="is-opening-it-to-my-home-network-safe">Is opening it to my home network safe?</h2>
-<p>It opens the services to your home network, not the internet, and every service asks for your password. Two limits to know: the pages are plain HTTP, so a password typed on your phone crosses your Wi-Fi unencrypted, and anyone on your network can see the sign-in pages. On a home network you trust, that is reasonable. <code>Limit to this computer</code>, under <code>Devices</code>, closes it again — and devices stop reaching your server.</p>
-<p>Your devices never need the dashboard — the code does it.</p>
+<p class="sub">A device that cannot find the server, a service that does not work, a drive that is away, and removing it all.</p>
+<h2 id="my-device-cannot-find-the-server">My device cannot find the server</h2>
+<ul><li>Is the computer on, and awake?</li><li>Are both on the same network? A guest Wi-Fi is often kept apart from the rest.</li><li>Type the address yourself. <code>Devices</code> shows it as <code>Server address</code>, and so does <code>--status</code>: see <a href="/documentation/arr-stack/install#commands">Commands</a>.</li><li>Has the computer's address changed? Run the install command again: the server reads the address when it runs. Reserving the computer's address in your router stops it changing.</li></ul>
+<h2 id="my-code-is-not-accepted">My code is not accepted</h2>
+<p>A code works once and expires. Press <code>New code</code> under <code>Devices</code> and use that one.</p>
+<p>If Mediagg says the server is newer than this version of Mediagg, update the app and try again.</p>
+<h2 id="a-service-in-mediagg-server-does-not-work">A service in Mediagg Server does not work</h2>
+<p>Open <code>Services</code>. A service that failed says why: press <code>Try again</code>. If two services do not work together, open <code>Connections</code> and press <code>Repair</code>. Nothing that works is undone.</p>
+<h2 id="nothing-is-found-to-download">Nothing is found to download</h2>
+<p>Open <code>Search sites</code>. At least one must be on, and answering.</p>
+<h2 id="a-drive-is-not-there">A drive is not there</h2>
+<p><code>Storage</code> says <code>Not connected</code> beside a folder whose drive is away. Connect the drive again, under the same name.</p>
+<h2 id="is-it-safe-on-my-home-network">Is it safe on my home network?</h2>
+<p>The server is reached from your home network, not from the internet, and asks every device to join or sign in. Its pages are plain HTTP, so a password typed in a browser crosses your network unencrypted. Use it on a network you trust.</p>
+<p>Mediagg Server controls Docker on the computer it runs on, to install its services.</p>
 <h2 id="removing-it">Removing it</h2>
-<p><strong>One service:</strong> under <code>Settings</code>, in <code>All services</code>, its <code>•••</code> → <code>Uninstall, keep settings</code> or <code>Uninstall and delete settings</code>. A switch in your library does the same for what it turned on.</p>
-<p><strong>A whole edition:</strong> each edition removes only itself, with everything it added. For Mediagg Server Lite:</p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite</code></pre>
+<p>For Mediagg Server Lite:</p>
+<pre><code>curl -fsSL https://mediagg.app/server-lite.sh | sh -s -- --uninstall</code></pre>
 <p>For Mediagg Server:</p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --full</code></pre>
-<p>With the edition's command added, <code>mediagg-server-lite uninstall</code> or <code>mediagg-server uninstall</code> does the same. <code>Settings</code> › <code>Commands</code> shows the command to copy. With both editions on the computer, <code>--uninstall</code> alone asks which; <code>--uninstall --all</code> removes both. <a href="/documentation/arr-stack/install#commands">Commands</a> lists every command.</p>
-<p>It asks once whether to delete your films, series and music too; No keeps them. Folders you added are never deleted. On a Mac, Mediagg's engine goes only with the last edition. On Linux, removing Docker is offered only when Mediagg installed it and nothing else uses it. On a Mac, remove Docker Desktop from Applications if you used it and nothing else does.</p>
+<pre><code>curl -fsSL https://mediagg.app/server.sh | sh -s -- --uninstall</code></pre>
+<p>Your media stays. On Android, uninstall the app: media in <code>MediaggServerLite</code> stays, and media in the app's own folder is removed.</p>
+<h2 id="still-stuck">Still stuck?</h2>
+<p><a href="https://github.com/m3ugoat/mediagg-releases/issues">Report a problem</a>.</p>
 <div class="pnav"><a class="pn prev" href="/documentation/arr-stack/everyday"><b>Previous</b>Using it day to day</a><a class="pn next" href="/documentation/playback"><b>Next</b>Playback</a></div>
 </article>
 </main>

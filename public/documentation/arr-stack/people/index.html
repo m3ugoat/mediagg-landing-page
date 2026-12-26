@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>People — Mediagg documentation</title>
-<meta name="description" content="A login of their own for everyone in the house, with the libraries you choose — and their devices let in as them.">
+<title>People and guests — Mediagg documentation</title>
+<meta name="description" content="Devices of their own for everyone at home, and what each person may see and ask for.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b0d10">
 <link rel="canonical" href="https://mediagg.app/documentation/arr-stack/people">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/mediagg.png">
 <link rel="apple-touch-icon" href="/icons/mediagg.png">
-<meta property="og:title" content="People — Mediagg documentation">
-<meta property="og:description" content="A login of their own for everyone in the house, with the libraries you choose — and their devices let in as them.">
+<meta property="og:title" content="People and guests — Mediagg documentation">
+<meta property="og:description" content="Devices of their own for everyone at home, and what each person may see and ask for.">
 <meta property="og:image" content="/icons/og.png">
 <!-- The one place on this site with an external stylesheet. Every other page carries its CSS
      inline, which is right for five hand-written pages and wrong for fifty generated ones: the
@@ -50,9 +50,9 @@
 <ul><li><a class="" href="/documentation/media-servers/add-a-server">Adding a server</a></li><li><a class="" href="/documentation/media-servers/try-a-demo-server">Trying a demo server</a></li><li><a class="" href="/documentation/media-servers/browsing-a-server">Browsing a server</a></li><li><a class="" href="/documentation/media-servers/one-library-many-servers">One library, several servers</a></li><li><a class="" href="/documentation/media-servers/mixes">Mixes</a></li><li><a class="" href="/documentation/media-servers/reading-a-book">Reading a book</a></li></ul>
 </div>
 <div class="sbsec open">
-<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
 <a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server-lite">Mediagg Server Lite</a>
-<ul><li><a class="" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/server-lite-preview">The new Mediagg Server Lite (preview)</a></li><li><a class="" href="/documentation/arr-stack/server-preview">The new Mediagg Server (preview)</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="on" href="/documentation/arr-stack/people">People</a></li><li><a class="" href="/documentation/arr-stack/films-you-already-have">Films and series you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
+<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
+<ul><li><a class="" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="on" href="/documentation/arr-stack/people">People and guests</a></li><li><a class="" href="/documentation/arr-stack/films-you-already-have">Media you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
 </div>
 <div class="sbsec">
 <a class="sbtitle" href="/documentation/playback">Playback</a>
@@ -71,22 +71,25 @@
 <ul><li><a class="" href="/documentation/help/nothing-plays">Something will not play</a></li><li><a class="" href="/documentation/help/a-feed-will-not-refresh">A subscription will not refresh</a></li><li><a class="" href="/documentation/help/episodes-are-missing">Episodes have disappeared</a></li><li><a class="" href="/documentation/help/a-server-will-not-sign-in">A server will not sign in</a></li><li><a class="" href="/documentation/help/downloads-do-not-start">Downloads will not start</a></li><li><a class="" href="/documentation/help/report-a-problem">Reporting a problem</a></li></ul>
 </div></div></details></nav>
 <article class="doc">
-<nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>People</span></nav>
-<h1>People</h1>
-<p class="sub">A login of their own for everyone in the house, with the libraries you choose — and their devices let in as them.</p>
-<p>Everyone in your household can have their own login in <strong>Jellyfin, Emby, Navidrome and Audiobookshelf</strong> — their own favourites, progress and history — and see only the libraries you choose. Nobody types a password on a phone or a TV.</p>
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>People and guests</span></nav>
+<h1>People and guests</h1>
+<p class="sub">Devices of their own for everyone at home, and what each person may see and ask for.</p>
+<p>Each person has their own devices, and their own favourites, progress and history. Open <code>People</code> in the server's settings.</p>
 <h2 id="adding-someone">Adding someone</h2>
-<p>On the dashboard, open <code>People</code>, and under <code>Add someone</code>:</p>
-<ul><li><strong><code>Name</code></strong> — the server makes their login from it (<code>Sam O'Neill</code> → <code>samoneill</code>) and a password for them.</li><li><strong><code>Can change the media servers' settings (an administrator)</code></strong> — leave it off for most people.</li><li><strong><code>Their own user in</code></strong> — tick each server they should have. Under each, <code>All libraries, and any made later</code>, or untick it and choose: <code>Films</code> but not <code>Series</code> for a child, one music library and not another.</li><li><strong><code>Maximum age rating</code></strong>, with Jellyfin — <code>No limit</code>, or <code>U — all ages</code>, <code>PG — 8 and over</code>, <code>12 — 12 and over</code>, <code>15 — 15 and over</code> or <code>18 — adults</code>. In Jellyfin they see only films and series rated for that age or younger; with a limit, anything with no rating is hidden too.</li><li><strong><code>Also on their devices</code></strong> — Sonarr, Radarr, Lidarr, Prowlarr, qBittorrent, Seerr, Bazarr and Plex. These have no users of their own: a device given one has its API key, and can change anything there. Leave them out for children and guests. <strong>Seerr is the exception</strong> — they ask as themselves, and you choose <code>Their requests wait for my approval</code> or <code>Their requests are approved automatically</code> — waiting, to start with. Waiting ones are under <code>Requests</code> on the dashboard, as <code>Pending approval</code>.</li></ul>
-<p>Press <code>Add</code>. The server makes their users, with the libraries you chose.</p>
-<h2 id="letting-their-device-in">Letting their device in</h2>
-<p>Under <code>Devices</code>, choose them in <code>Who is this device for?</code> — a new code appears for them — and use it as usual. Their device is given only what is theirs, signed in as them: their Jellyfin or Emby, their Navidrome and Audiobookshelf, and the services you ticked.</p>
-<h2 id="changing-and-removing">Changing, and removing</h2>
-<p>Each person has, under their name:</p>
-<ul><li><strong>What they have</strong> — each service, with the user they are in it.</li><li><strong>Their devices</strong>, each with <code>Unpair</code>.</li><li><strong><code>Their password</code></strong> — shown, for their own use of each server's page. <code>Give … a new password</code> changes it in every server at once; their devices keep their own sign-ins.</li><li><strong><code>Edit name and access</code></strong> — their name, administrator or not, their servers, libraries, age rating and requests. A server taken away deletes their user there and ends their devices' sign-ins to it.</li><li><strong><code>Remove person</code></strong> — their users are deleted, with their favourites, progress and history, and their devices are signed out. Your films and series stay.</li></ul>
-<p><strong><code>You</code></strong> are always first in the list: the server's own login, with everything. Your devices sign in as a user of yours that has every library but cannot change the media servers' settings, so a lost phone never carries your administrator account.</p>
-<div class="note"><p><strong>Plex</strong> has no users of its own on the server — its people are plex.tv accounts — so it is not in <code>Their own user in</code>. Everyone signs in to Plex with their own plex.tv account.</p></div>
-<div class="pnav"><a class="pn prev" href="/documentation/arr-stack/phone-and-tv"><b>Previous</b>Your devices</a><a class="pn next" href="/documentation/arr-stack/films-you-already-have"><b>Next</b>Films and series you already have</a></div>
+<p>Type their name and press <code>Add a person</code>. Then open <code>Devices</code>, choose them in <code>For:</code>, and pair their phone or TV with the code. They need no password to do this. They can set one on a device of theirs, to sign in from a browser.</p>
+<p>Press a name to open that person's page. It lists their devices, and has:</p>
+<ul><li><code>Rename</code></li><li><code>Clear password</code>, if they have forgotten it. They set a new one from a device of theirs.</li><li><code>Remove</code>, which removes their devices too.</li></ul>
+<h2 id="what-they-may-have">What they may have</h2>
+<p>With <strong>Mediagg Server</strong>, a person's page also has:</p>
+<div class="tablewrap"><table><thead><tr><th></th><th></th></tr></thead><tbody><tr><td><code>Films</code>, <code>Series</code>, <code>Music</code>, <code>Audiobooks</code>, <code>Podcasts</code></td><td>On or off for each. A kind is listed when a service that plays it is installed</td></tr><tr><td><code>Age limit</code></td><td>With Jellyfin: 6, 8, 12, 15, 18 or <code>None</code>. Titles with no rating are hidden</td></tr><tr><td><code>Requests</code></td><td><code>No requests</code>, <code>Requests wait for approval</code> or <code>Requests are approved at once</code></td></tr><tr><td><code>Plex</code>, <code>Sonarr</code>, <code>Radarr</code>, <code>Lidarr</code>, <code>Hearr</code></td><td>Off until you turn them on</td></tr></tbody></table></div>
+<p>Everyone signs in to Plex with a plex.tv account of their own.</p>
+<h2 id="guests">Guests</h2>
+<p>Guests are visitors. Under <code>Guests</code>, press <code>Turn on</code>, and choose what they may do:</p>
+<ul><li><code>Watch only</code></li><li><code>Can request</code>, where each request waits for approval</li><li>Off</li></ul>
+<p><code>Guest</code> is then a choice in <code>For:</code> when you add a device, for 1 day, 1 week or until removed. <code>Turn off</code> removes every guest's device.</p>
+<h2 id="letting-someone-join-by-themselves">Letting someone join by themselves</h2>
+<p>In <code>For:</code>, choose <code>Anyone: asks to join</code>. Whoever uses the code appears under <code>Asking to join</code>, where you press <code>Let in</code> or <code>Decline</code>.</p>
+<div class="pnav"><a class="pn prev" href="/documentation/arr-stack/phone-and-tv"><b>Previous</b>Your devices</a><a class="pn next" href="/documentation/arr-stack/films-you-already-have"><b>Next</b>Media you already have</a></div>
 </article>
 </main>
 

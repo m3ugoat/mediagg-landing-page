@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Your devices — Mediagg documentation</title>
-<meta name="description" content="Coming soon to the Mediagg apps — open the server to your home network, scan or type one code, and Mediagg adds Jellyfin and every service.">
+<meta name="description" content="Pair a phone, a TV or a browser with one code. Mediagg then adds everything on the server.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b0d10">
 <link rel="canonical" href="https://mediagg.app/documentation/arr-stack/phone-and-tv">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/mediagg.png">
 <link rel="apple-touch-icon" href="/icons/mediagg.png">
 <meta property="og:title" content="Your devices — Mediagg documentation">
-<meta property="og:description" content="Coming soon to the Mediagg apps — open the server to your home network, scan or type one code, and Mediagg adds Jellyfin and every service.">
+<meta property="og:description" content="Pair a phone, a TV or a browser with one code. Mediagg then adds everything on the server.">
 <meta property="og:image" content="/icons/og.png">
 <!-- The one place on this site with an external stylesheet. Every other page carries its CSS
      inline, which is right for five hand-written pages and wrong for fifty generated ones: the
@@ -50,9 +50,9 @@
 <ul><li><a class="" href="/documentation/media-servers/add-a-server">Adding a server</a></li><li><a class="" href="/documentation/media-servers/try-a-demo-server">Trying a demo server</a></li><li><a class="" href="/documentation/media-servers/browsing-a-server">Browsing a server</a></li><li><a class="" href="/documentation/media-servers/one-library-many-servers">One library, several servers</a></li><li><a class="" href="/documentation/media-servers/mixes">Mixes</a></li><li><a class="" href="/documentation/media-servers/reading-a-book">Reading a book</a></li></ul>
 </div>
 <div class="sbsec open">
-<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
 <a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server-lite">Mediagg Server Lite</a>
-<ul><li><a class="" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/server-lite-preview">The new Mediagg Server Lite (preview)</a></li><li><a class="" href="/documentation/arr-stack/server-preview">The new Mediagg Server (preview)</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="on" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="" href="/documentation/arr-stack/people">People</a></li><li><a class="" href="/documentation/arr-stack/films-you-already-have">Films and series you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
+<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
+<ul><li><a class="" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="on" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="" href="/documentation/arr-stack/people">People and guests</a></li><li><a class="" href="/documentation/arr-stack/films-you-already-have">Media you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
 </div>
 <div class="sbsec">
 <a class="sbtitle" href="/documentation/playback">Playback</a>
@@ -73,33 +73,26 @@
 <article class="doc">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>Your devices</span></nav>
 <h1>Your devices</h1>
-<div class="plats" aria-label="Available on Android and iOS"><span class="plat">Android</span><span class="plat">iOS</span></div>
-<p class="sub">Coming soon to the Mediagg apps — open the server to your home network, scan or type one code, and Mediagg adds Jellyfin and every service.</p>
-<div class="note"><p><strong>Coming soon to the Mediagg apps.</strong> Pairing is not in the Mediagg apps on Google Play and the App Store yet. Until it is, add each server and service in Mediagg with its address (and its API key, for Sonarr, Radarr and the rest). The server side below is ready, so nothing changes on the computer when pairing arrives.</p></div>
-<p>Once the server is set up, Mediagg can take everything it installed — Jellyfin and every service, with their keys — in one go. Nothing is typed but a six-digit code.</p>
-<h2 id="on-the-computer">On the computer</h2>
-<p>On the dashboard, open <code>Devices</code> — or press <code>Pair a device</code>. Under <code>Watch it on your devices</code>, press <code>Open to my home network</code> and confirm: each service restarts, and so does the dashboard, back in a few seconds. Until then the server answers the computer only; afterwards it answers your home network — not the internet. Every service still asks for your password, and FlareSolverr, which has none, stays on the computer. (A computer with no screen, set up from another one, is on your network from the start.)</p>
-<p>The card then shows a <strong>QR code</strong> and a <strong>six-digit code</strong>. Each code works once, for ten minutes; <code>New pairing code</code> gives another.</p>
-<h2 id="whose-device-it-is">Whose device it is</h2>
-<p>The card asks <code>Who is this device for?</code>, and a new code appears for whoever you choose:</p>
-<ul><li><strong><code>You</code></strong> — the usual answer. Your devices sign in as a user of yours with every library, who cannot change the media servers' settings, so a lost phone never carries your administrator account.</li><li><strong>Someone under <a href="/documentation/arr-stack/people">People</a></strong> — the device signs in as them, to what is theirs, and nothing else.</li><li><strong><code>You, as the administrator</code></strong>, with your name — your own login, which can change the media servers' settings.</li></ul>
-<h2 id="on-your-phone">On your phone</h2>
+<p class="sub">Pair a phone, a TV or a browser with one code. Mediagg then adds everything on the server.</p>
+<p>A device joins the server with a six-digit code. There are no addresses, keys or passwords to type.</p>
+<div class="note"><p><strong>On iPhone and iPad</strong>, the app on the App Store cannot pair yet. Until it can, open the server's address in a browser there.</p></div>
+<h2 id="get-a-code">Get a code</h2>
+<p>On the server, press <code>Pair a device</code>, or open <code>Devices</code>. <code>Add a device</code> shows a QR code and a six-digit code. <code>For:</code> says who the device is for: you, someone under <a href="/documentation/arr-stack/people">People</a>, or a guest. A code works once, and the page says when it expires. <code>New code</code> gives another.</p>
+<h2 id="on-a-phone">On a phone</h2>
 <p>Either:</p>
-<ul><li><strong>Scan it.</strong> Point the phone's camera app at the QR code and tap <code>Open in Mediagg</code>. Mediagg opens with the code already filled in.</li><li><strong>Type it.</strong> In Mediagg, open <code>Media servers</code> in the Library and press <code>Add a server</code>. The first choice is <code>Mediagg Server</code> — <code>Everything your Mediagg Server installed, added in one go</code>.</li></ul>
-<p>Mediagg looks for the server on your network by itself (<code>Looking for it on your network…</code>) and fills in the <code>Computer address</code>. Type the <code>Code</code> and press <code>Add everything</code>.</p>
-<h2 id="on-your-tv">On your TV</h2>
-<p>In Mediagg, open <code>Add</code> and choose <code>Mediagg Server</code>. It finds the computer by itself; type the code with the remote and confirm.</p>
+<ul><li><strong>Scan it.</strong> Point the camera at the QR code and open the link in Mediagg.</li><li><strong>Type it.</strong> In Mediagg, open <code>Media servers</code> in the Library, press <code>Add a server</code> and choose <code>Mediagg Server</code>. Mediagg looks for the server on your network and fills in the <code>Computer address</code>. Type the <code>Code</code> and press <code>Add everything</code>.</li></ul>
+<h2 id="on-a-tv">On a TV</h2>
+<p>In Mediagg, open <code>Add</code> and choose <code>Mediagg Server</code>. It finds the server by itself. Type the code with the remote and confirm.</p>
+<h2 id="in-a-browser">In a browser</h2>
+<p>Open the server's address on any device on the same network. Press <code>Join with a code</code> and type the code, or <code>Sign in</code> with the username and password.</p>
 <h2 id="what-you-get">What you get</h2>
-<ul><li><strong>Your media servers</strong> — Jellyfin, Emby, Navidrome, Audiobookshelf — join <code>Media servers</code>, signed in. Each device gets <strong>a sign-in of its own</strong> to Jellyfin, Emby and Audiobookshelf, under its own name, rather than your password; you can see them in those servers' lists of devices.</li><li><strong>Plex</strong> asks you to sign in with your plex.tv account: its sign-in opens next, with the address already filled in.</li><li><strong>Sonarr, Radarr, Lidarr and the rest</strong> appear under <code>Mediarr</code> in <code>Media servers</code>, already connected.</li></ul>
-<p>When it is done Mediagg says <code>Added everything from</code> and your computer's name. If one service could not be added, it says which, and why; the others are kept.</p>
-<h2 id="paired">Paired</h2>
-<p>The first code a device takes <strong>pairs</strong> it: the server gives it a pairing token, which Mediagg keeps in the device's secure storage. With it, Mediagg keeps up by itself:</p>
-<ul><li><strong>When the computer's address changes</strong> — routers sometimes hand out a new one — Mediagg looks for the server on your network the next time it starts, recognises it, and moves every service to the new address.</li><li><strong>When you install a service later</strong>, or reinstall one with new keys, Mediagg picks it up. It checks at most twice a day.</li></ul>
-<p><code>Paired devices</code>, under <code>Devices</code>, lists each one — whose it is, and when it paired — with <code>Unpair</code>: its token stops working and the sign-ins made for it end, so it needs a new pairing code. <code>Unpair all devices</code> does that to every one.</p>
-<p>To stop the address changing at all, reserve the computer's address in your router.</p>
-<h2 id="if-it-does-not-work">If it does not work</h2>
-<ul><li><code>No stack answered on this network.</code> — the phone is on another Wi-Fi, or the server has not been opened to your home network. Type the address the <code>Devices</code> card shows, or press <code>Look again</code>.</li><li><code>That code was not accepted.</code> — it was mistyped, used already or more than ten minutes old. Press <code>New pairing code</code> on the dashboard.</li><li><code>This stack is newer than this version of Mediagg.</code> — update Mediagg, then try again.</li></ul>
-<div class="pnav"><a class="pn prev" href="/documentation/arr-stack/set-up"><b>Previous</b>Setting it up</a><a class="pn next" href="/documentation/arr-stack/people"><b>Next</b>People</a></div>
+<ul><li><strong>Mediagg Server Lite</strong> joins <code>Media servers</code> as one server, with its films, series and music.</li><li><strong>Mediagg Server</strong> adds each media server it installed, signed in, and Seerr, Sonarr, Radarr and Lidarr.</li></ul>
+<h2 id="other-apps">Other apps</h2>
+<p>With Mediagg Server, the apps made for Jellyfin, Emby, Plex, Navidrome and Audiobookshelf work too. <code>Other apps</code>, in its settings, has the address of each. Sign in with your username and password for the server; Plex uses your plex.tv account.</p>
+<h2 id="paired-devices">Paired devices</h2>
+<p><code>Paired devices</code>, under <code>Devices</code>, lists each one, who it is for and when it was paired. Under each:</p>
+<ul><li><code>This is…</code> gives it to someone else.</li><li><code>Rename</code> changes its name.</li><li><code>Remove</code> ends its sign-ins at once. It needs a new code to join again.</li></ul>
+<div class="pnav"><a class="pn prev" href="/documentation/arr-stack/set-up"><b>Previous</b>Setting it up</a><a class="pn next" href="/documentation/arr-stack/people"><b>Next</b>People and guests</a></div>
 </article>
 </main>
 

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Installing it — Mediagg documentation</title>
-<meta name="description" content="One command in a terminal, a folder for your films, and a link to open.">
+<meta name="description" content="One command on a Mac or Linux, or an app on an Android phone; and how to update, stop and remove it.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b0d10">
 <link rel="canonical" href="https://mediagg.app/documentation/arr-stack/install">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/mediagg.png">
 <link rel="apple-touch-icon" href="/icons/mediagg.png">
 <meta property="og:title" content="Installing it — Mediagg documentation">
-<meta property="og:description" content="One command in a terminal, a folder for your films, and a link to open.">
+<meta property="og:description" content="One command on a Mac or Linux, or an app on an Android phone; and how to update, stop and remove it.">
 <meta property="og:image" content="/icons/og.png">
 <!-- The one place on this site with an external stylesheet. Every other page carries its CSS
      inline, which is right for five hand-written pages and wrong for fifty generated ones: the
@@ -50,9 +50,9 @@
 <ul><li><a class="" href="/documentation/media-servers/add-a-server">Adding a server</a></li><li><a class="" href="/documentation/media-servers/try-a-demo-server">Trying a demo server</a></li><li><a class="" href="/documentation/media-servers/browsing-a-server">Browsing a server</a></li><li><a class="" href="/documentation/media-servers/one-library-many-servers">One library, several servers</a></li><li><a class="" href="/documentation/media-servers/mixes">Mixes</a></li><li><a class="" href="/documentation/media-servers/reading-a-book">Reading a book</a></li></ul>
 </div>
 <div class="sbsec open">
-<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
 <a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server-lite">Mediagg Server Lite</a>
-<ul><li><a class="on" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/server-lite-preview">The new Mediagg Server Lite (preview)</a></li><li><a class="" href="/documentation/arr-stack/server-preview">The new Mediagg Server (preview)</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="" href="/documentation/arr-stack/people">People</a></li><li><a class="" href="/documentation/arr-stack/films-you-already-have">Films and series you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
+<a class="sbtitle" href="/documentation/arr-stack/install#mediagg-server">Mediagg Server</a>
+<ul><li><a class="on" href="/documentation/arr-stack/install">Installing it</a></li><li><a class="" href="/documentation/arr-stack/set-up">Setting it up</a></li><li><a class="" href="/documentation/arr-stack/phone-and-tv">Your devices</a></li><li><a class="" href="/documentation/arr-stack/people">People and guests</a></li><li><a class="" href="/documentation/arr-stack/films-you-already-have">Media you already have</a></li><li><a class="" href="/documentation/arr-stack/everyday">Using it day to day</a></li><li><a class="" href="/documentation/arr-stack/problems">Problems and removing it</a></li></ul>
 </div>
 <div class="sbsec">
 <a class="sbtitle" href="/documentation/playback">Playback</a>
@@ -73,103 +73,46 @@
 <article class="doc">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>Installing it</span></nav>
 <h1>Installing it</h1>
-<p class="sub">One command in a terminal, a folder for your films, and a link to open.</p>
-<p>It is called <strong>Mediagg Server</strong>, on the computer and in the Mediagg app alike. The same command installs it on a Mac and on Linux. Open a terminal — on a Mac, <strong>Terminal</strong>, in Applications → Utilities — and paste:</p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh</code></pre>
-<p>That is the whole install. Run it as yourself, not with <code>sudo</code>: it asks for your password when it needs it.</p>
+<p class="sub">One command on a Mac or Linux, or an app on an Android phone; and how to update, stop and remove it.</p>
+<p>On a Mac or Linux, open a terminal and paste one command. Run it as yourself, not with <code>sudo</code>: it asks for your password if it needs it.</p>
 <h2 id="mediagg-server-lite">Mediagg Server Lite</h2>
-<p>The command above installs <strong>Mediagg Server Lite</strong>: one container that finds, downloads and plays films, series and music in Mediagg, with nothing else to install. In a terminal the installer asks which edition, and Enter takes Mediagg Server Lite.</p>
-<p>A <a href="/documentation/arr-stack/server-lite-preview">preview of the next version</a> is also there to try, on Android phones too.</p>
+<h3 id="on-a-mac-or-linux">On a Mac or Linux</h3>
+<pre><code>curl -fsSL https://mediagg.app/server-lite.sh | sh</code></pre>
+<h3 id="on-android">On Android</h3>
+<p>For Android 11 and later. It is not on Google Play.</p>
+<ol class="steps"><li>On the phone, download <a href="https://github.com/m3ugoat/mediagg-releases/releases/download/server-lite-android-v0.1.4/mediagg-server-lite-0.1.4.apk">Mediagg Server Lite 0.1.4</a> (104 MB) and open it.</li><li>Android asks whether your browser may install apps. Allow it, go back, and press <code>Install</code>.</li><li>Open Mediagg Server Lite, choose a username and password, and press <code>Set up</code>.</li><li>Press <code>Allow all files</code> and turn it on, then go back. Without it your media is in the app's own folder, which uninstalling removes.</li><li>Turn the server on with the switch at the top. Its address is shown under its name.</li></ol>
+<p>There are no automatic updates: download the new version from <a href="https://github.com/m3ugoat/mediagg-releases/releases">its releases</a> and install it over the old one. Everything is kept. The file's SHA-256 is beside each download.</p>
 <h2 id="mediagg-server">Mediagg Server</h2>
-<p><strong>Mediagg Server</strong> is the full edition: it installs Jellyfin, Emby or Plex, Navidrome, Audiobookshelf and the services that find and fetch more, and connects them. To install it:</p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --full</code></pre>
-<p>A <a href="/documentation/arr-stack/server-preview">preview of the next version</a> is also there to try.</p>
-<h2 id="on-a-mac">On a Mac</h2>
-<ol class="steps"><li><strong>You choose Mediagg Server Lite or Mediagg Server.</strong> On a computer with neither, the installer asks which and recommends Mediagg Server Lite: Enter installs it, and so does a run without a terminal. A computer that already has one is not asked: the command updates the one it has. <a href="#commands">Commands</a> lists the commands for each edition.</li><li><strong>Mediagg's engine is set up</strong>: a small Linux VM on your Mac, made with Apple's own virtualisation, that runs the server. Docker Desktop is not needed. The first time takes about a minute; after that it starts by itself when you sign in. It uses only the memory and disk it needs.</li><li><strong>You choose the drive or folder the server may use</strong> — the one your media is in, or a new one for it. The ordinary macOS folder picker opens. The server will only ever see this folder and its own — not your Desktop, Documents, Dropbox or anything else. Your whole home folder, or the whole Mac, cannot be chosen. For Mediagg Server Lite a folder is optional: <code>Cancel</code> means none.</li><li><strong>Terminal prints a link</strong> — <code>Open this link to finish setting it up</code> — and opens it in your browser. The server is also added to your Applications folder, so Spotlight finds it next time.</li></ol>
-<p>If your folder is on an external drive, macOS asks once whether Mediagg may use it. That is the folder you just chose — say yes.</p>
-<p><strong>Prefer Docker Desktop?</strong> Add <code>--docker</code>: <code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --docker</code>. A server already running in Docker Desktop stays there when you run the command again.</p>
-<p><strong>How it is, any time:</strong> <code>--status</code> shows whether each server is running, its address, and what it uses; <a href="#commands">Commands</a> has it and the rest. Its Settings page, under <strong>Engine</strong>, explains the engine in full.</p>
-<h2 id="on-linux">On Linux</h2>
-<ol class="steps"><li><strong>You choose the drive or folder the server may use</strong> — the one your media is in, or a new one for it. On a desktop a folder picker opens; otherwise the terminal asks, <strong>Tab completes the path</strong> as at any prompt, and Enter takes the default shown in brackets — <code>[none]</code> for Mediagg Server Lite. Your whole home folder, or <code>/</code>, cannot be chosen. For an external drive, give its folder under <code>/media</code> or <code>/mnt</code> — and keep it mounted there.</li><li><strong>Docker is installed, if it is not already</strong>, with Docker's own install script, and set to start with the computer — so the server is back after a restart even with nobody signed in.</li><li><strong>Mediagg Server is downloaded and started</strong>, and a link is printed.</li></ol>
-<p><strong>Setting up a computer with no screen</strong> — a Raspberry Pi or a server you reach over SSH — works the same way. The link printed is to open on any computer or phone on the same network. It uses the computer's name on your network where it has one, such as <code>http://raspberrypi.local:7979/setup?token=…</code>, with its number address on the next line, <code>(or http://192.168.1.20:7979/…)</code>, for a phone or network that does not know the name. Because you set it up from another computer, its services are on your network from the start, so every service the dashboard links to opens from where you are.</p>
-<p>Your Linux computer needs to be 64-bit. On a Raspberry Pi that is the 64-bit Raspberry Pi OS.</p>
-<h2 id="where-everything-goes">Where everything goes</h2>
-<p>Each edition keeps:</p>
-<ul><li><strong>Your films, series and music</strong> in a folder named after the server, in the drive or folder you picked — <code>MediaggServer</code> or <code>MediaggServerLite</code> — or in your home folder if you picked none. Inside it: <code>Films</code>, <code>Series</code>, <code>Music</code>, <code>Audiobooks</code>, <code>Podcasts</code> and <code>Downloading</code>. The installer says where: <code>Mediagg saves new films, series and music in …</code></li><li><strong>Its settings, and apart from them its passwords and keys</strong>, in a hidden folder in your home folder: <code>.mediagg/server</code> for Mediagg Server, <code>.mediagg/server-lite</code> for Mediagg Server Lite. Only your account can open it; the passwords are in <code>secrets.json</code> there. <code>Settings</code> shows the whole path.</li></ul>
-<p>With both on one computer, each downloads only into its own folder, and the one installed second shows the first one's films, series and music under <code>Found in your mount location</code>, so nothing is downloaded twice.</p>
-<h2 id="the-setup-link">The setup link</h2>
-<p>The link holds a one-time code, so only the person who ran the command can set the server up. If it has expired, run the install command again for a new one; nothing you have is lost.</p>
+<p>On a Mac or Linux:</p>
+<pre><code>curl -fsSL https://mediagg.app/server.sh | sh</code></pre>
+<p>The services are downloaded from their own makers, about 1 GB for the ones chosen at first.</p>
+<h2 id="what-the-command-does">What the command does</h2>
+<ol class="steps"><li><strong>It asks for a media location</strong>: a drive or folder the server can use, such as the one your media is in. Its own folder is made inside. Press Enter for none, and that folder is made in your home folder. Your whole home folder, or the whole computer, cannot be chosen.</li><li><strong>It asks for a username and a password</strong> of 8 characters or more. They sign you in to the server, and are the only ones you need.</li><li><strong>It sets up Docker</strong>, which the server runs in: - <strong>On a Mac</strong>, Mediagg's engine, a small Linux VM, or the one that is there. For Mediagg Server the engine is given 4 GB of memory; one that has less is raised to that and restarted. To use Docker Desktop, add <code>--docker</code>: <code>curl -fsSL https://mediagg.app/server-lite.sh | sh -s -- --docker</code>. - <strong>On Linux</strong>, Docker is installed if it is missing. The computer must be 64-bit. For Mediagg Server, Docker that is there already must be version 26 or later.</li><li><strong>It prints the server's address.</strong> Open it in a browser on the same network and sign in.</li></ol>
 <p>Next: <a href="/documentation/arr-stack/set-up">Setting it up</a>.</p>
-<h2 id="running-it-again">Running it again</h2>
-<p>The same command updates the server when a new version is out, and repairs an install that went wrong. It asks nothing: it keeps the edition, your folder, your password and everything you have set up. It says what it did — <code>Updated Mediagg Server Lite 0.25.0 → 0.26.0</code>, or that the version you have is up to date — and prints <code>Its dashboard:</code> with the dashboard's address.</p>
+<h2 id="where-everything-goes">Where everything goes</h2>
+<div class="tablewrap"><table><thead><tr><th></th><th>Mediagg Server Lite</th><th>Mediagg Server</th></tr></thead><tbody><tr><td>Your media</td><td><code>MediaggServerLite</code></td><td><code>MediaggServer</code></td></tr><tr><td>The server's settings</td><td><code>.mediagg/mediagg-server-lite</code> in your home folder</td><td><code>.mediagg/mediagg-server-full</code> in your home folder</td></tr><tr><td>The services' settings</td><td></td><td>the Docker volume <code>mediagg-server-full-services</code></td></tr></tbody></table></div>
+<p>The media folder is in the location you chose, or in your home folder. Both servers can run on one computer; each has its own.</p>
 <h2 id="commands">Commands</h2>
-<p>Each edition has its own commands, and each acts on that edition only. <code>stop</code> keeps the server stopped after a restart, until <code>start</code>. Every command is also under the server's <strong>Settings › Commands</strong>, each with <strong>Copy</strong>.</p>
-<p>At the end of a first install in a terminal, the installer asks <code>Add the mediagg-server-lite command, for status, start, stop, update and uninstall? [y/N]</code> (for Mediagg Server, <code>mediagg-server</code>), then asks for the Mac's password. On Linux the command is added without asking. <code>--add-command</code> adds it later.</p>
-<h3 id="mediagg-server-lite">Mediagg Server Lite</h3>
-<p><strong>Install or update</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --lite</code></pre>
-<p><strong>Status</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --status --lite</code></pre>
-<p><strong>Stop</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --lite</code></pre>
-<p><strong>Start</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --lite</code></pre>
-<p><strong>Uninstall</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite</code></pre>
-<p><strong>Add the mediagg-server-lite command</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --add-command --lite</code></pre>
-<p>With the <code>mediagg-server-lite</code> command added, the same in short:</p>
-<p><strong>Status</strong></p>
-<pre><code>mediagg-server-lite status</code></pre>
-<p><strong>Start</strong></p>
-<pre><code>mediagg-server-lite start</code></pre>
-<p><strong>Stop</strong></p>
-<pre><code>mediagg-server-lite stop</code></pre>
-<p><strong>Update</strong></p>
-<pre><code>mediagg-server-lite update</code></pre>
-<p><strong>Uninstall</strong></p>
-<pre><code>mediagg-server-lite uninstall</code></pre>
-<h3 id="mediagg-server">Mediagg Server</h3>
-<p><strong>Install or update</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --full</code></pre>
-<p><strong>Status</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --status --full</code></pre>
-<p><strong>Stop</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --full</code></pre>
-<p><strong>Start</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --full</code></pre>
-<p><strong>Uninstall</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --full</code></pre>
-<p><strong>Add the mediagg-server command</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --add-command --full</code></pre>
-<p>With the <code>mediagg-server</code> command added, the same in short:</p>
-<p><strong>Status</strong></p>
-<pre><code>mediagg-server status</code></pre>
-<p><strong>Start</strong></p>
-<pre><code>mediagg-server start</code></pre>
-<p><strong>Stop</strong></p>
-<pre><code>mediagg-server stop</code></pre>
-<p><strong>Update</strong></p>
-<pre><code>mediagg-server update</code></pre>
-<p><strong>Uninstall</strong></p>
-<pre><code>mediagg-server uninstall</code></pre>
-<h3 id="both-editions">Both editions</h3>
-<p><strong>Status of both</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --status</code></pre>
-<p><strong>Stop both</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --stop --all</code></pre>
-<p><strong>Start both</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --start --all</code></pre>
-<p><strong>Uninstall both</strong></p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --all</code></pre>
-<h3 id="without-lite-or-full">Without --lite or --full</h3>
-<p>The commands without <code>--lite</code> or <code>--full</code> act on the edition on the computer:</p>
-<div class="tablewrap"><table><thead><tr><th>On the computer</th><th>Install or update</th><th>Stop, start, uninstall</th></tr></thead><tbody><tr><td>Neither edition</td><td>Asks which to install. Enter installs Mediagg Server Lite.</td><td>Uninstall removes anything left over</td></tr><tr><td>Mediagg Server Lite</td><td>Updates Mediagg Server Lite</td><td>Mediagg Server Lite</td></tr><tr><td>Mediagg Server</td><td>Updates Mediagg Server</td><td>Mediagg Server</td></tr><tr><td>Both</td><td>Updates Mediagg Server Lite</td><td>Asks which</td></tr></tbody></table></div>
-<h3 id="options">Options</h3>
-<div class="tablewrap"><table><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody><tr><td><code>--yes</code></td><td>With <code>--uninstall</code>: asks nothing. Your films, series and music are kept.</td></tr><tr><td><code>--delete-media</code></td><td>With <code>--uninstall</code>: also deletes the films, series and music Mediagg made. Folders you added are never deleted.</td></tr><tr><td><code>--dry-run</code></td><td>Shows what would be done and changes nothing.</td></tr><tr><td><code>--docker</code></td><td>On a Mac: runs on Docker Desktop instead of Mediagg's engine.</td></tr><tr><td><code>--engine-cpus N</code></td><td>On a Mac: the processors Mediagg's engine may use.</td></tr><tr><td><code>--engine-memory GB</code></td><td>On a Mac: the memory Mediagg's engine may use.</td></tr></tbody></table></div>
-<p>Options go after <code>sh -s --</code>, in any order. For example:</p>
-<pre><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --uninstall --lite --yes</code></pre>
-<div class="pnav"><a class="pn prev" href="/documentation/arr-stack"><b>Previous</b>Mediagg Server and Mediagg Server Lite</a><a class="pn next" href="/documentation/arr-stack/server-lite-preview"><b>Next</b>The new Mediagg Server Lite (preview)</a></div>
+<p>The installer is also how you look after the server. Each command acts on its own server only.</p>
+<p><strong>Update it.</strong> Run the install command again. It asks nothing and keeps everything. For Mediagg Server, this updates the services too.</p>
+<p><strong>See how it is</strong>: whether it is running, its address, its version and where its media is.</p>
+<pre><code>curl -fsSL https://mediagg.app/server-lite.sh | sh -s -- --status</code></pre>
+<pre><code>curl -fsSL https://mediagg.app/server.sh | sh -s -- --status</code></pre>
+<p><strong>Stop it</strong>, until you start it again:</p>
+<pre><code>curl -fsSL https://mediagg.app/server-lite.sh | sh -s -- --stop</code></pre>
+<pre><code>curl -fsSL https://mediagg.app/server.sh | sh -s -- --stop</code></pre>
+<p><strong>Start it:</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/server-lite.sh | sh -s -- --start</code></pre>
+<pre><code>curl -fsSL https://mediagg.app/server.sh | sh -s -- --start</code></pre>
+<p><strong>Remove it:</strong></p>
+<pre><code>curl -fsSL https://mediagg.app/server-lite.sh | sh -s -- --uninstall</code></pre>
+<pre><code>curl -fsSL https://mediagg.app/server.sh | sh -s -- --uninstall</code></pre>
+<p>Removing a server deletes its settings, accounts and paired devices, and for Mediagg Server the services it installed. Your media stays.</p>
+<p><strong>Other options</strong>, after <code>sh -s --</code> in the install command:</p>
+<div class="tablewrap"><table><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody><tr><td><code>--location PATH</code></td><td>The media location, without being asked</td></tr><tr><td><code>--port N</code></td><td>The port to serve on. Without it, 7979 or the next one free</td></tr><tr><td><code>--dry-run</code></td><td>Says what it would do, and changes nothing</td></tr></tbody></table></div>
+<h2 id="open-source">Open source</h2>
+<p>The source of the open source programs in each version is with <a href="https://github.com/m3ugoat/mediagg-releases/releases">its release</a>.</p>
+<div class="pnav"><a class="pn prev" href="/documentation/arr-stack"><b>Previous</b>Mediagg Server and Mediagg Server Lite</a><a class="pn next" href="/documentation/arr-stack/set-up"><b>Next</b>Setting it up</a></div>
 </article>
 </main>
 

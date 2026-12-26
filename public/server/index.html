@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mediagg Server — a home media server, set up for you</title>
-<meta name="description" content="Mediagg Server turns a Mac, a Raspberry Pi or a Linux computer into a home media server: Jellyfin, Navidrome, Audiobookshelf and more, set up and connected for you, with Mediagg in the browser built in.">
+<meta name="description" content="A home media server on a Mac, a Linux computer or an Android phone, set up with one command and paired with Mediagg by one code.">
 <link rel="canonical" href="https://mediagg.app/server/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Mediagg Server — a home media server, set up for you">
-<meta property="og:description" content="Mediagg Server turns a Mac, a Raspberry Pi or a Linux computer into a home media server: Jellyfin, Navidrome, Audiobookshelf and more, set up and connected for you, with Mediagg in the browser built in.">
+<meta property="og:description" content="A home media server on a Mac, a Linux computer or an Android phone, set up with one command and paired with Mediagg by one code.">
 <meta property="og:url" content="https://mediagg.app/server/">
 <meta property="og:image" content="https://mediagg.app/icons/og.png">
 <meta property="og:image:width" content="1200">
@@ -97,48 +97,49 @@ footer .lbl{font-size:12px}
 <main>
 <section class="hero">
   <div class="wrap">
-    <div class="lbl">Mediagg Server · macOS and Linux</div>
+    <div class="lbl">Mediagg Server · macOS, Linux and Android</div>
     <h1>A home media server, set up for you.</h1>
-    <p class="mute" style="max-width:720px;font-size:19px">Mediagg Server turns a Mac, a Raspberry Pi or a Linux computer into a home media server. One command installs the services you choose, sets each one up and connects them to each other.</p>
-    <div class="cmd"><code>curl -fsSL https://mediagg.app/install.sh | sh</code><button type="button" data-copy="curl -fsSL https://mediagg.app/install.sh | sh" aria-label="Copy the install command">Copy</button></div>
-    <p class="small mute">The command installs Mediagg Server Lite. To install Mediagg Server, the full edition:</p>
-    <div class="cmd"><code>curl -fsSL https://mediagg.app/install.sh | sh -s -- --full</code><button type="button" data-copy="curl -fsSL https://mediagg.app/install.sh | sh -s -- --full" aria-label="Copy the command that installs Mediagg Server">Copy</button></div>
-    <p class="small mute">Paste it into a terminal, on the computer itself or over SSH. It runs in Docker and installs Docker if it is missing. <a href="/documentation/arr-stack/install#commands">The commands for each edition</a>: update, status, stop, start and uninstall.</p>
+    <p class="mute" style="max-width:720px;font-size:19px">It keeps your films, series and music, finds and downloads more if you want it to, and plays them in Mediagg on every device you pair with it.</p>
   </div>
+</section>
+
+<section aria-label="The two servers" style="padding:0 0 80px">
+  <div class="wrap with">
+    <div class="card" style="background:var(--card2)">
+      <div class="titled" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><h2>Mediagg Server Lite</h2><span class="chip on">Recommended</span></div>
+      <p class="small mute">One program that does everything itself: films, series and music, requests and downloads. Under 500 MB of memory.</p>
+      <div class="lbl">Mac or Linux</div>
+      <div class="cmd"><code>curl -fsSL https://mediagg.app/server-lite.sh | sh</code><button type="button" data-copy="curl -fsSL https://mediagg.app/server-lite.sh | sh" aria-label="Copy the command that installs Mediagg Server Lite">Copy</button></div>
+      <div class="lbl">Android 11 and later</div>
+      <div><a class="btn o" href="/documentation/arr-stack/install/#on-android">Install on Android</a></div>
+    </div>
+    <div class="card">
+      <h2>Mediagg Server</h2>
+      <p class="small mute">The services you choose, each installed, set up and connected to the others. For homes that want audiobooks too, or use other apps.</p>
+      <div class="lbl">Mac or Linux</div>
+      <div class="cmd"><code>curl -fsSL https://mediagg.app/server.sh | sh</code><button type="button" data-copy="curl -fsSL https://mediagg.app/server.sh | sh" aria-label="Copy the command that installs Mediagg Server">Copy</button></div>
+    </div>
+  </div>
+  <div class="wrap"><p class="small mute" style="margin-top:16px">Early versions, 0.1. Paste the command into a terminal on the computer, or over SSH. It runs in Docker, and sets that up if it is missing. <a href="/documentation/arr-stack/install#commands">Every command</a>: update, status, stop, start and uninstall.</p></div>
 </section>
 
 <section aria-label="How it works" style="padding:0 0 80px">
   <div class="wrap steps">
-    <div class="card"><span class="n">1</span><h2>Run the command</h2><p class="small mute">Choose the drive or folder it may use. It only ever sees that one.</p></div>
-    <div class="card"><span class="n">2</span><h2>Answer a few questions</h2><p class="small mute">In your browser: what you watch and listen to, whether it should find more, and your account.</p></div>
-    <div class="card"><span class="n">3</span><h2>Press Install</h2><p class="small mute">Each service is installed, set up and connected to the others.</p></div>
-    <div class="card"><span class="n">4</span><h2>Open Mediagg</h2><p class="small mute">Stream in Mediagg Web App on the server's Home opens Mediagg, signed in to everything. In the phone or TV app, add each server by its address.</p></div>
+    <div class="card"><span class="n">1</span><h2>Run the command</h2><p class="small mute">It asks for a drive or folder for your media, and for a username and password.</p></div>
+    <div class="card"><span class="n">2</span><h2>Set it up</h2><p class="small mute">Open the address it prints and sign in. In Mediagg Server, choose the services and press Install.</p></div>
+    <div class="card"><span class="n">3</span><h2>Add your media</h2><p class="small mute">Choose the folders you already have. They are read, never changed.</p></div>
+    <div class="card"><span class="n">4</span><h2>Pair your devices</h2><p class="small mute">One code, typed or scanned, adds everything to Mediagg on a phone or TV. On iPhone and iPad, use a browser for now.</p></div>
   </div>
 </section>
 
-<section aria-label="What it installs" style="padding:0 0 80px">
+<section aria-label="What Mediagg Server installs" style="padding:0 0 80px">
   <div class="wrap" style="display:flex;flex-direction:column;gap:24px">
-    <h2 style="font-size:clamp(30px,4vw,40px)">What it installs</h2>
+    <h2 style="font-size:clamp(30px,4vw,40px)">What Mediagg Server installs</h2>
     <div class="installs">
-      <div class="card"><h3>Watch</h3><p class="small mute">Films and series, on the server you choose.</p><div class="tags"><span class="pill">Jellyfin</span><span class="pill">Emby</span><span class="pill">Plex</span></div></div>
-      <div class="card"><h3>Listen</h3><p class="small mute">Music, and audiobooks with their chapters.</p><div class="tags"><span class="pill">Navidrome</span><span class="pill">Audiobookshelf</span></div></div>
-      <div class="card"><h3>Find and fetch more</h3><p class="small mute">Optional. Finds what you ask for, downloads it and files it.</p><div class="tags"><span class="pill">Sonarr</span><span class="pill">Radarr</span><span class="pill">Lidarr</span><span class="pill">Prowlarr</span><span class="pill">qBittorrent</span><span class="pill">FlareSolverr</span><span class="pill">Bazarr</span><span class="pill">Cleanuparr</span></div></div>
-      <div class="card"><h3>Requests</h3><p class="small mute">People ask for a film or series; you approve it.</p><div class="tags"><span class="pill">Seerr</span></div></div>
-    </div>
-  </div>
-</section>
-
-<section aria-label="With Mediagg" style="padding:0 0 80px">
-  <div class="wrap with">
-    <div class="card" style="background:var(--card2)">
-      <div class="lbl">Mediagg in the browser, built in</div>
-      <h2>Every service, already signed in.</h2>
-      <p class="small mute">Your Mediagg Server serves Mediagg itself. Open it with Stream in Mediagg Web App on the server's Home: what the server set up is there and signed in, and podcasts and pictures a browser blocks come through the server. This is the one way to host Mediagg in the browser yourself.</p>
-    </div>
-    <div class="card">
-      <div class="titled" style="display:flex;flex-wrap:wrap;align-items:center;gap:10px"><div class="lbl">Pairing</div><span class="chip way">Coming soon</span></div>
-      <h2>One code for every phone and TV.</h2>
-      <p class="small mute">A six-digit code, typed or scanned, will add every server at once. It is not in the Mediagg apps yet; until it is, add each server in the app by its address.</p>
+      <div class="card"><h3>Watch</h3><p class="small mute">Films and series, on the service you choose.</p><div class="tags"><span class="pill">Jellyfin</span><span class="pill">Emby</span><span class="pill">Plex</span></div></div>
+      <div class="card"><h3>Listen</h3><p class="small mute">Music, audiobooks and podcasts.</p><div class="tags"><span class="pill">Navidrome</span><span class="pill">Audiobookshelf</span></div></div>
+      <div class="card"><h3>Find and fetch more</h3><p class="small mute">Finds what you ask for, downloads it and files it.</p><div class="tags"><span class="pill">Sonarr</span><span class="pill">Radarr</span><span class="pill">Lidarr</span><span class="pill">Prowlarr</span><span class="pill">qBittorrent</span><span class="pill">FlareSolverr</span><span class="pill">Bazarr</span><span class="pill">Cleanuparr</span></div></div>
+      <div class="card"><h3>Requests</h3><p class="small mute">People ask for a film, a series or music; you approve it.</p><div class="tags"><span class="pill">Seerr</span><span class="pill">Hearr</span></div></div>
     </div>
   </div>
 </section>
@@ -148,7 +149,7 @@ footer .lbl{font-size:12px}
     <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;gap:20px 40px;padding:28px">
       <div style="flex:1 1 520px;display:flex;flex-direction:column;gap:8px">
         <h2 style="font-size:24px;font-weight:600">Before you start</h2>
-        <p class="small mute">A Mac, or a Linux computer such as a Raspberry Pi, that stays switched on. Running the command again updates it to the newest version and keeps everything.</p>
+        <p class="small mute">A Mac or a 64-bit Linux computer that stays switched on, or an Android phone. Use it only for what you have the right to download, keep and share.</p>
       </div>
       <a class="btn o" href="/documentation/arr-stack/">Read the guide</a>
     </div>
