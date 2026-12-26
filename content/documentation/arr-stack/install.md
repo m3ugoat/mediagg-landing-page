@@ -32,6 +32,8 @@ and the services that find and fetch more, and connects them. To install it:
 curl -fsSL https://mediagg.app/install.sh | sh -s -- --full
 ```
 
+A [preview of the next version](/documentation/arr-stack/server-preview) is also there to try.
+
 ## On a Mac
 
 1. **You choose Mediagg Server Lite or Mediagg Server.** On a computer with neither, the installer asks
