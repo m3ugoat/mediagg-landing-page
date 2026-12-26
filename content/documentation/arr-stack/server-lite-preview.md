@@ -63,7 +63,7 @@ Removing it deletes its settings, accounts and paired devices. Your media stays.
 
 For Android 11 and later. It is not on Google Play.
 
-1. On the phone, download [Mediagg Server Lite 0.1.3](https://github.com/m3ugoat/mediagg-releases/releases/download/server-lite-android-v0.1.3/mediagg-server-lite-0.1.3.apk) (104 MB) and open it.
+1. On the phone, download [Mediagg Server Lite 0.1.4](https://github.com/m3ugoat/mediagg-releases/releases/download/server-lite-android-v0.1.4/mediagg-server-lite-0.1.4.apk) (104 MB) and open it.
 2. Android asks whether your browser may install apps. Allow it, go back, and press `Install`.
 3. Open Mediagg Server Lite, choose a username and password, and press `Set up`.
 4. Press `Allow all files` and turn it on, then go back. Without it your media is in the app's own folder, which uninstalling removes.
