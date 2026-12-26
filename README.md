@@ -37,7 +37,6 @@ trademark line wherever it appears.
 | `content/` | The documentation sources: Markdown with front matter, plus `_shell.html` and `docs.css`. Edited by hand; never deployed. |
 | `scripts/build-docs.py` | Renders `content/documentation/` into `public/documentation/`. Stdlib-only Python, no dependencies. |
 | `docs/` | Design sources: After Effects projects, Adobe XD files, marketing renders. **Not part of the site, and not the documentation** — that is `content/` and `public/documentation/`. |
-| `legacy/` | The retired Jekyll and webpack toolchain. Kept for reference, never built. |
 | `_images/`, `icon.png` | Artwork inherited from the original template. Unused by the current pages. |
 
 ### One app, and what the site may say about it
@@ -188,7 +187,7 @@ mediagg-arr-stack, and a change is made there and copied here — never edited h
 
 Built from [Mobile App Landing Page Template](https://github.com/sandoche/Mobile-app-landingpage-template)
 by [Sandoche ADITTANE](https://github.com/sandoche), MIT licensed — see [LICENSE](LICENSE). The
-template's Jekyll structure has since been retired to `legacy/` and the pages rewritten, but the
+template's Jekyll structure has since been removed and the pages rewritten, but the
 licence and attribution stand.
 
 This repository started as a fork of an unrelated app's site. Nothing here describes that app.
