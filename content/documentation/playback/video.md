@@ -53,6 +53,16 @@ Whatever the setting, a video can be taken full screen from the player. There yo
 
 `Leave full screen` takes you back out.
 
+## The player in its own window, on a Mac
+
+In Mediagg for Mac, `Open Player in External Window`, on the player bar, moves the player to a window of its own. Music and
+podcasts play there too, with their cover. Mediagg stays free to browse, and whatever you play next plays in that window.
+
+- **Controls** — previous, next, the skips, the queue, subtitles, audio, `Keep on top` and full screen
+- **Files opened from Finder** with `Open With` play in it, whether or not Mediagg was open
+- **Its place and size** are remembered, one size for video and one for audio
+- `Return to Mediagg`, or closing the window, puts the player back in Mediagg
+
 ## Video podcasts
 
 A video podcast is a subscription like any other; the picture is simply there when you open the
