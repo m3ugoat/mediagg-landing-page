@@ -19,14 +19,15 @@ curl -fsSL https://mediagg.app/server-lite.sh | sh
 
 For Android 11 and later. It is not on Google Play.
 
-1. On the phone, download [Mediagg Server Lite 0.1.5](https://github.com/m3ugoat/mediagg-releases/releases/download/server-lite-android-v0.1.5/mediagg-server-lite-0.1.5.apk) (104 MB) and open it.
+1. On the phone, download [Mediagg Server Lite 0.1.6](https://github.com/m3ugoat/mediagg-releases/releases/download/server-lite-android-v0.1.6/mediagg-server-lite-0.1.6.apk) (109 MB) and open it.
 2. Android asks whether your browser may install apps. Allow it, go back, and press `Install`.
 3. Open Mediagg Server Lite, choose a username and password, and press `Set up`.
-4. Press `Allow all files` and turn it on, then go back. Without it your media is in the app's own folder, which uninstalling removes.
+4. Choose where your media goes and press `Continue`. If Android asks for access to all files, turn it on and go back. With `Not Now` your
+   media is in the app's own folder, which uninstalling removes.
 5. Turn the server on with the switch at the top. Its address is shown under its name.
 
 There are no automatic updates: download the new version from
-[its releases](https://github.com/m3ugoat/mediagg-releases/releases) and install it over the old one. Everything is kept. The
+[its releases](https://github.com/m3ugoat/mediagg-releases/releases) and install it over the old one. Everything is kept; after an update, open the app and turn the server on if it is off. The
 file's SHA-256 is beside each download.
 
 ## Mediagg Server

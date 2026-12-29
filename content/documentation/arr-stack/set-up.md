@@ -12,8 +12,7 @@ There is nothing to choose: it is ready to play what is in its media folder.
 
 - **To add media you already have**, see [Media you already have](/documentation/arr-stack/films-you-already-have).
 - **To find and download more**, open `Search sites` and connect your own Prowlarr, Jackett or another Torznab feed, with its address and
-  key. `Find Prowlarr or Jackett` looks for them on your network. Nothing is looked for or downloaded until one is connected. The
-  Android version, 0.1.5, has search sites to turn on instead.
+  key. `Find Prowlarr or Jackett` looks for them on your network. Nothing is looked for or downloaded until one is connected.
 
 ## Mediagg Server
 
