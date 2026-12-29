@@ -8,6 +8,9 @@ A device joins the server with a six-digit code. There are no addresses, keys or
 
 > **On iPhone and iPad**, the app on the App Store cannot pair yet. Until it can, open the server's address in a browser there.
 
+> **Servers from version 0.1.3** need Mediagg 1.0.23 or later on a phone or TV, and Mediagg for Mac 0.4.8 or later. If the app does
+> not find the server, update the app.
+
 ## Get a code
 
 On the server, press `Pair a device`, or open `Devices`. `Add a device` shows a QR code and a six-digit code. `For:` says who the

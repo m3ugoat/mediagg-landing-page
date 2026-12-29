@@ -1,6 +1,6 @@
 ---
 title: Setting it up
-summary: Sign in, choose the services, and turn on the search sites you want.
+summary: Sign in, choose the services, and connect what searches for downloads.
 order: 20
 ---
 
@@ -11,8 +11,9 @@ Open the address the installer printed, and sign in with the username and passwo
 There is nothing to choose: it is ready to play what is in its media folder.
 
 - **To add media you already have**, see [Media you already have](/documentation/arr-stack/films-you-already-have).
-- **To find and download more**, open `Search sites` and turn on the ones you want. All are off to begin with, and nothing is looked
-  for or downloaded until one is on. It also takes the address and key of your own Torznab feed.
+- **To find and download more**, open `Search sites` and connect your own Prowlarr, Jackett or another Torznab feed, with its address and
+  key. `Find Prowlarr or Jackett` looks for them on your network. Nothing is looked for or downloaded until one is connected. The
+  Android version, 0.1.5, has search sites to turn on instead.
 
 ## Mediagg Server
 

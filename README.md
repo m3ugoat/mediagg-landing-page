@@ -178,7 +178,7 @@ stores open it. Its pages quote the servers' own pages (`servable-shell`'s `shel
 `full-manager`, `mediagg-server-lite`'s `lite-manager`), their installers, and the app's `arr_stack_*` strings. The link to Lite's
 Android app names its version: change it with each release.
 
-`public/server-lite.sh` and `public/server.sh` are their installers. Both are made by `servable-shell/release.sh`: never edited here.
+`public/server-lite.sh` and `public/server.sh` are their installers. Both are made by `mediagg-servers`' `mediagg-server-installer/release.sh`: never edited here.
 
 `public/install.sh` is the installer of the servers before these, a copy of `install.sh` in `mediagg-arr-stack`. No page links to it. It is
 served so that a computer that still has one of them can update or remove it.

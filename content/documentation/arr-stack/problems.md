@@ -26,7 +26,7 @@ press `Repair`. Nothing that works is undone.
 
 ## Nothing is found to download
 
-Open `Search sites`. At least one must be on, and answering.
+Open `Search sites`. At least one must be connected or on, and answering.
 
 ## A drive is not there
 

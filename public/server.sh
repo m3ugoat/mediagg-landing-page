@@ -22,8 +22,10 @@ set -eu
 PRODUCT="Mediagg Server"
 EDITION=full
 FOLDER=MediaggServer
-NAME="${MEDIAGG_NAME:-mediagg-server-full}"
-IMAGE="${MEDIAGG_IMAGE:-ghcr.io/m3ugoat/mediagg-server-full@sha256:0ddaad3bef0b760f7e7ef8317df2a4a24b3f05ceebe69749ef5f9c1e8291043c}"
+OWN_NAME=mediagg-server-full
+EARLIER_NAME=mediagg-manager
+NAME="${MEDIAGG_NAME:-$OWN_NAME}"
+IMAGE="${MEDIAGG_IMAGE:-ghcr.io/m3ugoat/mediagg-server-full@sha256:e5965c0100eeb09a32e0afff319f4fc0d4e716a8f510ec6c133873ad9f8ebe1d}"
 OWNER_COMMAND="mediagg-server-full owner"
 LOCATION_USE="can use"
 LOCATION_LABEL="Location"
@@ -144,9 +146,12 @@ fail() {
 }
 # Never a spinner left running, the cursor hidden or typing unseen: on any way out.
 typing_hidden=false
+# What undoes a step half done, while there is one.
+undo=""
 leave() {
     ticker_stop
     if [ "$typing_hidden" = true ]; then stty echo </dev/tty 2>/dev/null || true; typing_hidden=false; fi
+    if [ -n "$undo" ]; then undoing="$undo" undo=""; "$undoing"; fi
 }
 trap leave EXIT
 trap 'leave; exit 130' INT
@@ -257,9 +262,9 @@ facts() {
     "facts_$OS"
     addresses="$(printf '%s\n' "$addresses" | grep . | awk '!seen[$0]++' | paste -sd, - || true)"
 }
-free_port() { # first: it, or the next one free
+free_port() { # first: it, or the next one free, or let go of by an earlier server that is replaced
     p="$1"
-    while "port_taken_$OS" "$p"; do p=$((p + 1)); done
+    while case "${earlier_ports:-}" in *" $p "*) false ;; *) "port_taken_$OS" "$p" ;; esac; do p=$((p + 1)); done
     printf '%s' "$p"
 }
 
@@ -828,8 +833,9 @@ announce_gone() {
 # ---------------------------------------------------------------- folders
 # ~/.mediagg/<name>/ holds what this server keeps: data/ (the server's own), install.conf (what was chosen here) and
 # the helpers. Media is in a folder of its own ($FOLDER) in the location chosen, or in the home folder when
-# there is none. The rest of the location is not written to. A folder that was there already is never written to: one with
-# our mark whose server is gone is a reinstall's and is used again; otherwise the next free name is taken.
+# there is none; a media folder of ours chosen as the location is used as it is. The rest of the location is not written to.
+# A folder that was there already is written to only where it is ours: one with our mark whose server is gone is a
+# reinstall's and is used again, and one of our name when the owner says so; otherwise the next free name is taken.
 HERE="$HOME/.mediagg/$NAME"
 DATA="$HERE/data"
 CONF="$HERE/install.conf"
@@ -862,7 +868,7 @@ choose_location() {
         if why="$(location_refused "$location")"; then fail "$why"; fi
     elif ! set_up && terminal; then
         while :; do
-            question "Media location: a drive or folder $PRODUCT $LOCATION_USE. Its own folder is made inside." >/dev/tty
+            question "Media location: a drive or folder $PRODUCT $LOCATION_USE. $FOLDER is made inside; one that is there can be chosen." >/dev/tty
             # A folder dragged into a Mac's terminal is typed with \ before each space, and a space after it.
             location="$(read_path "[$(tilde "$HOME/$FOLDER") only] " | sed 's/ *$//; s/\\\(.\)/\1/g')"
             location="$(absolute "$location")"
@@ -870,6 +876,16 @@ choose_location() {
             printf '%s\n' "$why" >/dev/tty
         done
     fi
+    chosen=""
+    if [ -n "$location" ] && media_folder "$location"; then
+        chosen="$location" location=""
+        if set_up && [ "$chosen" != "$(kept media)" ]; then fail "$PRODUCT keeps its media in $(kept media)."; fi
+    fi
+}
+# Whether [1] is itself a media folder of ours: by its mark, or its name (MediaggServerLite, MediaggServerLite2).
+media_folder() {
+    if [ "$(mark_product "$1")" = "$PRODUCT" ]; then return 0; fi
+    printf '%s\n' "${1##*/}" | grep -qE "^$FOLDER[0-9]*$"
 }
 mark_product() { sed -n 's/.*"product": *"\([^"]*\)".*/\1/p' "$1/$MARK" 2>/dev/null | head -1; }
 # Whether another server set up here has [1] as its media folder: by the installers' records, and by Docker's.
@@ -888,12 +904,23 @@ media_taken() {
 choose_media() {
     media="$(kept media)"
     if [ -n "$media" ]; then return 0; fi
+    if [ -n "$chosen" ]; then
+        media="$chosen"
+        if media_taken "$media"; then fail "Another server on this computer uses $media."; fi
+        return 0
+    fi
     n=1
     while :; do
         media="${location:-$HOME}/$FOLDER"
         if [ "$n" -gt 1 ]; then media="$media$n"; fi
         if [ ! -e "$media" ]; then return 0; fi
-        if [ "$(mark_product "$media")" = "$PRODUCT" ] && ! media_taken "$media"; then return 0; fi
+        if ! media_taken "$media"; then
+            if [ "$(mark_product "$media")" = "$PRODUCT" ]; then return 0; fi
+            if [ "$dry_run" = false ] && [ -d "$media" ] && terminal; then
+                ask_line "Use the $(tilde "$media") that is there? (yes or no)" yes
+                case "$answer" in [Yy]*) return 0 ;; esac
+            fi
+        fi
         n=$((n + 1))
     done
 }
@@ -906,9 +933,198 @@ make_folders() {
     printf '{\n  "createdAt": "%s",\n  "product": "%s"\n}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$PRODUCT" >"$media/$MARK"
 }
 
+# ---------------------------------------------------------------- an earlier server here, replaced
+# What replacing mediagg-arr-stack's Lite (65-earlier-lite.sh) and its Mediagg Server (65-earlier-full.sh) have in common.
+# The earlier one is stopped, and only read, until this one answers; until then, whatever goes wrong starts it again and
+# leaves nothing of this one (earlier_back). Then its container, helpers and command go; its settings folder stays, as it
+# was. A server with a name of its own (MEDIAGG_NAME) runs beside it. MEDIAGG_EARLIER: its container's name.
+EARLIER="${MEDIAGG_EARLIER:-$EARLIER_NAME}"
+EARLIER_RECORD="$HOME/.mediagg/installed"
+earlier="" earlier_known=false
+earlier_recorded() { sed -n "s/^$1=//p" "$EARLIER_RECORD" 2>/dev/null | tail -1; }
+earlier_wanted() { ! set_up && { [ "$NAME" = "$OWN_NAME" ] || [ -n "${MEDIAGG_EARLIER:-}" ]; }; }
+# On a Mac it is replaced in the Docker it runs in.
+earlier_runtime() {
+    if [ "$OS" = macos ] && earlier_wanted && earlier_trace && [ "$(earlier_recorded engine)" = docker ]; then docker_wanted=true; fi
+}
+earlier_inspect() { $DOCKER inspect -f "$1" "$EARLIER" 2>/dev/null </dev/null || true; }
+earlier_mount() { printf '%s\n' "$earlier_mounts" | sed -n "s#^$1=##p" | head -1; }
+# Its port on this computer for [1] inside.
+earlier_door() { earlier_inspect "{{range index .HostConfig.PortBindings \"$1/tcp\"}}{{println .HostPort}}{{end}}" | head -1; }
+earlier_env() { earlier_inspect '{{range .Config.Env}}{{println .}}{{end}}' | sed -n "s/^$1=//p" | head -1; }
+# Its folders on a drive that is not connected would be replaced by empty ones: [1] is one of them.
+earlier_there() { if [ -n "$1" ] && [ ! -d "$1" ]; then fail "$1 is not here. If it is on a drive, connect it and run this again. Nothing was changed."; fi; }
+# The folders it reads, mounted under [1], that have been deleted: left out. One that is not in the home folder may be on a drive.
+earlier_lost=""
+earlier_reads_there() {
+    present=""
+    while IFS= read -r folder; do
+        case "$folder" in
+            "$1"*)
+                if [ ! -d "${folder#*=}" ]; then
+                    case "${folder#*=}" in "$HOME"/*) ;; *) earlier_there "${folder#*=}" ;; esac
+                    earlier_lost="$earlier_lost${folder#*=}
+"
+                    continue
+                fi ;;
+        esac
+        present="$present$folder
+"
+    done <<MOUNTS
+$earlier_mounts
+MOUNTS
+    earlier_mounts="$present"
+}
+# What is settled once its folders and port are known: where it is, and whether it has an owner. One without has nothing to bring over.
+earlier_settled() {
+    if [ -z "$earlier_home" ] || [ -z "$earlier_port" ]; then
+        fail "The $PRODUCT here from before cannot be replaced: its settings folder or port is not known. Nothing was changed."
+    fi
+    earlier="$EARLIER"
+    if [ -n "$location_given" ] && [ "$(canonical "$(absolute "$location_given")")" != "$(canonical "$earlier_place")" ]; then
+        fail "This replaces the $PRODUCT here from before, which keeps its folders. Run this again without --location."
+    fi
+    earlier_state="$earlier_home/manager/state.json"
+    if [ -e "$earlier_state" ] && [ ! -r "$earlier_state" ] && [ "$dry_run" = false ]; then
+        if $SUDO grep -q '"dashboardPasswordHash": *"[^"]' "$earlier_state"; then earlier_known=true; fi
+    elif grep -q '"dashboardPasswordHash": *"[^"]' "$earlier_state" 2>/dev/null; then
+        earlier_known=true
+    fi
+    say "This replaces the $PRODUCT here from before (version $(hello "$earlier_port" | hello_field version | grep . || echo unknown)): same address, folders, accounts and paired devices."
+    if [ -n "$earlier_lost" ]; then
+        say "Left out, as they are no longer there:"
+        printf '%s' "$earlier_lost" | sed 's/^/    /'
+    fi
+}
+earlier_failed() { fail "What the $PRODUCT from before has could not be brought over. $(grep -m1 'was not brought over' "$HERE/import.log" || true)"; }
+# This one taken away, and the earlier one started: on any way out before it is replaced.
+earlier_back() {
+    $DOCKER rm -fv "$NAME-import" "$NAME" >/dev/null 2>&1 </dev/null || true
+    # What the container wrote can be root's.
+    $DOCKER run --rm --network none --entrypoint rm -v "$HERE:/new" "$IMAGE" -rf /new/data >/dev/null 2>&1 </dev/null || true
+    # In a shell of its own: a failure in it must not keep the earlier one from starting.
+    (server_removed) || true
+    rm -rf "$HERE" 2>/dev/null || true
+    # shellcheck disable=SC2086 # container names, a word each
+    if $DOCKER start $earlier_ran >/dev/null 2>&1 </dev/null; then
+        printf 'The %s from before is running again, as it was.\n' "$PRODUCT" >&2
+    else
+        printf 'The %s from before could not be started. Start it with: %s start %s\n' "$PRODUCT" "$DOCKER" "$earlier_ran" >&2
+    fi
+}
+# Its command, which would bring it back, and the installer kept for it.
+earlier_command_gone() {
+    command_file="${MEDIAGG_COMMAND_BIN:-/usr/local/bin}/$1"
+    if grep -q '^# MediaggCommand' "$command_file" 2>/dev/null; then
+        rm -f "$command_file" 2>/dev/null || sudo rm -f "$command_file" 2>/dev/null || true
+        if [ -e "$command_file" ]; then say "The command $command_file is the earlier server's: remove it."; fi
+    fi
+    rm -rf "$HOME/.mediagg/commands/$1"
+    rmdir "$HOME/.mediagg/commands" 2>/dev/null || true
+}
+# Its lines in the record, which its installer and this one read: those that match [1], and its folders'.
+earlier_record_gone() {
+    if [ -f "$EARLIER_RECORD" ]; then
+        EARLIER_LINES="$1" EARLIER_HOME="$earlier_home" EARLIER_MEDIA="$media" awk '
+            $0 ~ ENVIRON["EARLIER_LINES"] || $0 == "home=" ENVIRON["EARLIER_HOME"] || $0 == "media=" ENVIRON["EARLIER_MEDIA"] { next }
+            { print }' "$EARLIER_RECORD" >"$EARLIER_RECORD.new" && mv -f "$EARLIER_RECORD.new" "$EARLIER_RECORD"
+    fi
+    say "Replaced the $PRODUCT from before. Its settings stay in $earlier_home, no longer used."
+    # What it brought over that needs the owner.
+    sed -n 's/^[0-9:]* *Note: //p' "$HERE/import.log" 2>/dev/null || true
+}
+# ---------------------------------------------------------------- an earlier Mediagg Server
+# mediagg-arr-stack's (its install.sh: the manager's container mediagg-manager and each service's, settings in
+# ~/.mediagg/server, or ~/MediaggStack before its 0.26) is replaced by a first install of this one: the same address, media
+# folder and folders read, and the owner's sign-in, people, paired devices, and every service with its own settings, library,
+# users, what was watched, requests, search sites and torrents (EarlierFull). Not brought over: sharing outside the network.
+earlier_trace() {
+    for folder in "$(earlier_recorded home-full)" "$HOME/.mediagg/server" "$HOME/MediaggStack"; do
+        if [ -n "$folder" ] && [ -f "$folder/manager/state.json" ]; then return 0; fi
+    done
+    return 1
+}
+# Its services' containers, and what shares outside the network for it: all it labels but Lite's, and the manager.
+earlier_services() {
+    $DOCKER ps "$@" --filter label=app.mediagg.stack --format '{{.Names}} {{.Label "app.mediagg.stack"}}' 2>/dev/null </dev/null |
+        awk '$2 != "lite" && $2 != "manager" { print $1 }' || true
+}
+earlier_find() {
+    if ! earlier_wanted; then return 0; fi
+    if [ "$dry_run" = false ] && earlier_trace; then docker_ready; fi
+    if [ "$(earlier_inspect '{{index .Config.Labels "app.mediagg.stack"}}')" != manager ]; then return 0; fi
+    earlier_home="$(earlier_env STACK_HOME)"
+    earlier_port="$(earlier_door 7979)"
+    earlier_name="$(earlier_env HOST_NAME)"
+    earlier_media="$(earlier_env MEDIA_FOLDER)"
+    earlier_place="$(earlier_env MOUNT_LOCATION)"
+    # Before it had a location, its media folder was wherever its owner said: as its services have it. So are the folders it reads.
+    earlier_mounts="$(for service in $(earlier_services -a); do
+        $DOCKER inspect -f '{{range .Mounts}}{{.Destination}}={{.Source}}{{"\n"}}{{end}}' "$service" 2>/dev/null </dev/null || true
+    done | grep -E '^/(data|existing/[^=]*)=' | sort -u || true)"
+    if [ -n "$(earlier_mount /data)" ]; then earlier_media="$(earlier_mount /data)"; fi
+    if [ -z "$earlier_media" ]; then fail "The $PRODUCT here from before cannot be replaced: its media folder is not known. Nothing was changed."; fi
+    earlier_there "$earlier_media"
+    earlier_there "$earlier_place"
+    earlier_reads_there /existing/
+    earlier_settled
+    # The ports its containers let go of, which this one's may take.
+    earlier_ports=" $(for service in "$earlier" $(earlier_services); do
+        $DOCKER inspect -f '{{range $inside, $all := .HostConfig.PortBindings}}{{range $all}}{{println .HostPort}}{{end}}{{end}}' "$service" 2>/dev/null </dev/null || true
+    done | tr '\n' ' ') "
+}
+earlier_bring() {
+    earlier_ran="$earlier $(earlier_services | tr '\n' ' ')"
+    undo=earlier_back
+    # The manager first, which would start the others again.
+    $DOCKER stop --time 60 "$earlier" >/dev/null 2>&1 </dev/null || fail "The $PRODUCT here from before could not be stopped."
+    # shellcheck disable=SC2086 # container names, a word each
+    if [ "$earlier_ran" != "$earlier " ]; then $DOCKER stop --time 60 ${earlier_ran#"$earlier "} >/dev/null 2>&1 </dev/null || fail "The services of the $PRODUCT here from before could not be stopped."; fi
+    if [ "$earlier_known" = false ]; then return 0; fi
+    $DOCKER volume rm "$NAME-services" >/dev/null 2>&1 </dev/null || true
+    # shellcheck disable=SC2016 # for the container's shell
+    $DOCKER run --rm --name "$NAME-import" --network none --entrypoint sh \
+        -v "$HERE:/new" -v "$media:/data/media:ro" -v "$NAME-services:/services" -v "$earlier_home:/before:ro" \
+        -e KIT_DATA=/new/data -e KIT_NAME="${earlier_name:-$(default_server_name "$computer" "$PRODUCT")}" \
+        -e KIT_HOST_PATHS="$(server_paths)" -e FULL_UID="$(id -u)" -e FULL_GID="$(id -g)" -e FULL_GONE="$earlier_lost" "$IMAGE" -c '
+            set -e
+            rm -rf /new/data
+            mediagg-server-full import /before
+            chown -R "$FULL_UID:$FULL_GID" /new/data 2>/dev/null || true
+        ' >"$HERE/import.log" 2>&1 </dev/null || earlier_failed
+}
+# Replaced: its containers and network, what announced it, started it and kept the computer awake, and its command.
+earlier_gone() {
+    undo=""
+    # shellcheck disable=SC2046 # container names, a word each
+    $DOCKER rm "$earlier" $(earlier_services -a) >/dev/null 2>&1 </dev/null || true
+    $DOCKER network rm mediagg >/dev/null 2>&1 </dev/null || true
+    if [ "$OS" = macos ]; then
+        for label in bonjour arrstack arrstack.awake; do launch_agent_gone "app.mediagg.$label"; done
+        for app in "Mediagg Bonjour" "Mediagg Server Bonjour"; do rm -rf "$HOME/.mediagg/$app.app"; done
+        # The announcing script is Lite's too.
+        if [ ! -f "$HOME/Library/LaunchAgents/app.mediagg.server-lite.bonjour.plist" ] && [ ! -f "$HOME/Library/LaunchAgents/app.mediagg.bonjour-lite.plist" ]; then
+            rm -f "$HOME/.mediagg/announce.sh"
+        fi
+        shortcut="$HOME/Applications/Mediagg Server.app"
+        if grep -qF "shortcut=$shortcut" "$EARLIER_RECORD" 2>/dev/null; then rm -rf "$shortcut"; fi
+    else
+        if [ -f "$AVAHI_SERVICES/mediagg.service" ]; then $SUDO rm -f "$AVAHI_SERVICES/mediagg.service" 2>/dev/null </dev/null || true; fi
+        for unit in mediagg-awake.path mediagg-awake.service; do
+            if [ -f "$SYSTEMD_UNITS/$unit" ]; then
+                $SUDO systemctl disable --now "$unit" >/dev/null 2>&1 </dev/null || true
+                $SUDO rm -f "$SYSTEMD_UNITS/$unit" 2>/dev/null </dev/null || true
+            fi
+        done
+    fi
+    earlier_command_gone mediagg-server
+    rm -f "$HOME/.mediagg/announce.state"
+    earlier_record_gone '^((home|media|mount|layout|command)-full=|systemd=mediagg-awake[.]|launchagent=app[.]mediagg[.](bonjour|arrstack|arrstack[.]awake)$|avahi-service=.*/mediagg[.]service$|announce-state=.*/announce[.]state$|shortcut=.*/Mediagg Server[.]app$)'
+}
+SYSTEMD_UNITS="${MEDIAGG_SYSTEMD_UNITS:-/etc/systemd/system}"
 
 # ---------------------------------------------------------------- Mediagg Server's container, and its services'
-# The server in a container (shell-full/Dockerfile), which makes the services' containers beside it through Docker's
+# The server in a container (mediagg-server-full's full-server/Dockerfile), which makes the services' containers beside it through Docker's
 # socket: named <name>-<service>, labelled app.mediagg.full=<name>, on the network <name>, their settings in the volume
 # <name>-services. The socket's path is the one where Docker runs: on a Mac, inside the engine's virtual machine.
 server_engine() { engine_raise; }
@@ -920,9 +1136,21 @@ server_docker() {
         fail "Docker $version is too old: $PRODUCT needs version $DOCKER_OLDEST or later. Update Docker, then run this again."
     fi
 }
+# The folders an earlier server read outside the location, as this one is given them.
+earlier_reads() {
+    printf '%s\n' "$earlier_mounts" | sed -n 's#^/existing/#/data/library/#p' | while IFS= read -r folder; do
+        if [ -n "$location" ]; then case "${folder#*=}/" in "$location"/*) continue ;; esac; fi
+        printf '%s\n' "$folder"
+    done
+}
 # The doors: Docker fixes a container's ports when it is made, so every service with a website is given one now.
 server_ports() {
     had=",$(kept doors),"
+    # Folders of an earlier server's outside the location, where this one has them: /data/library/films-1a2b3c4d=/its/folder, a line each.
+    reads="$(sed -n 's/^read=//p' "$CONF" 2>/dev/null || true)"
+    if [ -n "$earlier" ]; then
+        reads="$(earlier_reads)"
+    fi
     case "$had" in *"=$port,"*) fail "Port $port is in use by one of $PRODUCT's services." ;; esac
     # Those kept first: a service new in an update must not take one of theirs.
     used=" $port $SERVICE_PORTS $(printf '%s' "$had" | sed 's/[^,=]*=/ /g; s/,/ /g') "
@@ -940,27 +1168,45 @@ server_ports() {
         doors="${doors:+$doors,}$service=$p"
     done
 }
-server_keep() { printf 'doors=%s\n' "$doors"; }
+server_keep() {
+    printf 'doors=%s\n' "$doors"
+    if [ -n "$reads" ]; then printf '%s\n' "$reads" | sed 's/^/read=/'; fi
+}
+# Where the container's folders are on this computer.
+server_paths() {
+    printf '/data/kit=%s;/data/media=%s' "$DATA" "$media"
+    if [ -n "$location" ]; then printf ';/data/library/place=%s' "$location"; fi
+    if [ -n "$reads" ]; then printf '%s\n' "$reads" | while IFS= read -r folder; do printf ';%s' "$folder"; done; fi
+}
 server_network() {
     if [ "$dry_run" = true ]; then say "Would make the Docker network $NAME, for the services."; return 0; fi
     if $DOCKER network inspect "$NAME" >/dev/null 2>&1 </dev/null; then return 0; fi
     $DOCKER network create "$NAME" >/dev/null </dev/null || fail "Docker could not make the network $NAME."
 }
 server_run() { # what runs it: docker, or show for --dry-run
-    paths="/data/shell=$DATA;/data/media=$media"
     set -- "$@" -d --name "$NAME" --restart unless-stopped --network "$NAME" -p "$port:$port"
     for door in $(printf '%s' "$doors" | tr , ' '); do set -- "$@" -p "${door#*=}:${door#*=}"; done
-    set -- "$@" -v "$DATA:/data/shell" -v "$media:/data/media" -v "$NAME-services:/services" \
+    set -- "$@" -v "$DATA:/data/kit" -v "$media:/data/media" -v "$NAME-services:/services" \
         -v /var/run/docker.sock:/var/run/docker.sock
     if [ -n "$location" ]; then
         # Writable, for the media folder to be moved there. rslave: a drive mounted in it later is seen.
         if [ "$OS" = linux ]; then mode=":rslave"; else mode=""; fi
         set -- "$@" -v "$location:/data/library/place$mode"
-        paths="$paths;/data/library/place=$location"
+    fi
+    if [ -n "$reads" ]; then
+        volumes=""
+        if [ -n "$location" ]; then volumes=/data/library/place; fi
+        while IFS= read -r folder; do
+            set -- "$@" -v "${folder#*=}:${folder%%=*}:ro"
+            volumes="${volumes:+$volumes:}${folder%%=*}"
+        done <<READS
+$reads
+READS
+        set -- "$@" -e KIT_VOLUMES="$volumes"
     fi
     "$@" -e FULL_NAME="$NAME" -e FULL_UID="$(id -u)" -e FULL_GID="$(id -g)" -e FULL_DOORS="$doors" \
-        -e SHELL_PORT="$port" -e SHELL_NAME="$(default_server_name "$computer" "$PRODUCT")" \
-        -e SHELL_ADDRESSES="$addresses" -e SHELL_HOST_PATHS="$paths" -e TZ="${zone:-Etc/UTC}" "$IMAGE"
+        -e KIT_PORT="$port" -e KIT_NAME="$(default_server_name "$computer" "$PRODUCT")" \
+        -e KIT_ADDRESSES="$addresses" -e KIT_HOST_PATHS="$(server_paths)" -e TZ="${zone:-Etc/UTC}" "$IMAGE"
 }
 # The services' containers, by the label the server gives them: another install's have another name in it.
 services() { $DOCKER ps "$@" --filter "label=app.mediagg.full=$NAME" --format '{{.Names}}' 2>/dev/null </dev/null; }
@@ -989,7 +1235,7 @@ server_removed() {
 # The owner's account, asked for before anything is downloaded; kept in memory only, and given on standard input.
 choose_owner() {
     owner="" password=""
-    if [ -f "$DATA/owner.json" ] || ! terminal; then return 0; fi
+    if [ -f "$DATA/owner.json" ] || [ "${earlier_known:-false}" = true ] || ! terminal; then return 0; fi
     question "The owner's account, for signing in to $PRODUCT" >/dev/tty
     ask_line "Username" "$(id -un)"
     owner="$answer"
@@ -1006,12 +1252,12 @@ install() {
     facts
     updating=false
     if set_up; then updating=true; fi
-    choose_location
+    earlier_find
+    if [ -n "$earlier" ]; then location="$earlier_place"; else choose_location; fi
     if [ "$dry_run" = false ]; then choose_owner; fi
     server_engine
     if [ "$dry_run" = false ]; then docker_ready; server_docker; fi
-    choose_media
-    port="$(kept port)"
+    if [ -n "$earlier" ]; then media="$earlier_media" port="$earlier_port"; else choose_media; port="$(kept port)"; fi
     if [ -n "$port_given" ]; then
         if [ "$port_given" != "$port" ] && "port_taken_$OS" "$port_given"; then fail "Port $port_given is in use on this computer."; fi
         port="$port_given"
@@ -1035,6 +1281,7 @@ install() {
     if [ -z "${MEDIAGG_NO_PULL:-}" ]; then
         $DOCKER pull --quiet "$IMAGE" >/dev/null 2>&1 </dev/null || fail "$PRODUCT could not be downloaded. Check this computer is online, then run this again."
     fi
+    if [ -n "$earlier" ]; then earlier_bring; fi
     # Kept before it starts: a run after a failure is for the same folders and ports. -v: only the image's unnamed volume.
     keep
     server_network
@@ -1049,11 +1296,20 @@ install() {
         i=0
         until [ -n "$(hello "$port")" ]; do
             i=$((i + 1))
-            if [ "$i" -gt 60 ]; then fail "$PRODUCT started but does not answer. Its log: $DOCKER logs $NAME"; fi
+            if [ "$i" -gt 60 ]; then
+                log="$DOCKER logs $NAME"
+                # Its container goes when an earlier server is started again.
+                if [ -n "$earlier" ]; then
+                    log="$HOME/.mediagg/$NAME.log"
+                    $DOCKER logs "$NAME" >"$log" 2>&1 </dev/null || true
+                fi
+                fail "$PRODUCT started but does not answer. Its log: $log"
+            fi
             sleep 1
         done
     fi
     step_done
+    if [ -n "$earlier" ]; then earlier_gone; fi
     docker_desktop_login
     if [ ! -f "$DATA/owner.json" ]; then
         say "$PRODUCT waits for its owner's account. Set it with:"
@@ -1067,6 +1323,10 @@ install() {
     url="$(address)"
     printf '\n%s is running:\n\n    %s\n\n' "$PRODUCT" "$url"
     if [ "$updating" = true ]; then return 0; fi
+    if [ "${earlier_known:-false}" = true ]; then
+        printf 'Sign in as before. Phones and TVs paired with it still are.\n'
+        return 0
+    fi
     printf 'Sign in there, and open Devices for a code to pair a phone or TV.\n'
     if [ "$headless" = true ] || ! terminal; then return 0; fi
     if [ "$OS" = macos ]; then open "$url" 2>/dev/null || true; elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$url" >/dev/null 2>&1 || true; fi
@@ -1157,6 +1417,7 @@ main() {
         *) if [ "$port_given" -lt 1024 ] || [ "$port_given" -gt 65535 ]; then fail "--port takes a number from 1024 to 65535."; fi ;;
     esac
     computer_os
+    if [ "$command" = install ]; then earlier_runtime; fi
     docker_which
     "$command"
 }

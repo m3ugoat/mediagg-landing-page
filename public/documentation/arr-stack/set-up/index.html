@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Setting it up — Mediagg documentation</title>
-<meta name="description" content="Sign in, choose the services, and turn on the search sites you want.">
+<meta name="description" content="Sign in, choose the services, and connect what searches for downloads.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b0d10">
 <link rel="canonical" href="https://mediagg.app/documentation/arr-stack/set-up">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/mediagg.png">
 <link rel="apple-touch-icon" href="/icons/mediagg.png">
 <meta property="og:title" content="Setting it up — Mediagg documentation">
-<meta property="og:description" content="Sign in, choose the services, and turn on the search sites you want.">
+<meta property="og:description" content="Sign in, choose the services, and connect what searches for downloads.">
 <meta property="og:image" content="/icons/og.png">
 <!-- The one place on this site with an external stylesheet. Every other page carries its CSS
      inline, which is right for five hand-written pages and wrong for fifty generated ones: the
@@ -73,11 +73,11 @@
 <article class="doc">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>Setting it up</span></nav>
 <h1>Setting it up</h1>
-<p class="sub">Sign in, choose the services, and turn on the search sites you want.</p>
+<p class="sub">Sign in, choose the services, and connect what searches for downloads.</p>
 <p>Open the address the installer printed, and sign in with the username and password you chose. <code>Manage</code> opens the server's pages.</p>
 <h2 id="mediagg-server-lite">Mediagg Server Lite</h2>
 <p>There is nothing to choose: it is ready to play what is in its media folder.</p>
-<ul><li><strong>To add media you already have</strong>, see <a href="/documentation/arr-stack/films-you-already-have">Media you already have</a>.</li><li><strong>To find and download more</strong>, open <code>Search sites</code> and turn on the ones you want. All are off to begin with, and nothing is looked for or downloaded until one is on. It also takes the address and key of your own Torznab feed.</li></ul>
+<ul><li><strong>To add media you already have</strong>, see <a href="/documentation/arr-stack/films-you-already-have">Media you already have</a>.</li><li><strong>To find and download more</strong>, open <code>Search sites</code> and connect your own Prowlarr, Jackett or another Torznab feed, with its address and key. <code>Find Prowlarr or Jackett</code> looks for them on your network. Nothing is looked for or downloaded until one is connected. The Android version, 0.1.5, has search sites to turn on instead.</li></ul>
 <h2 id="mediagg-server">Mediagg Server</h2>
 <p><code>Set up</code> lists the services, each with what it does and how much it downloads. These are ticked to begin with: Jellyfin, Sonarr, Radarr, Prowlarr, qBittorrent and Seerr. Tick the ones you want and press <code>Install</code>. Each is installed, set up with your username and password, and connected to the others.</p>
 <div class="tablewrap"><table><thead><tr><th>Service</th><th>What it does</th></tr></thead><tbody><tr><td><code>Jellyfin</code>, <code>Emby</code>, <code>Plex</code></td><td>Plays films and series</td></tr><tr><td><code>Navidrome</code></td><td>Plays music</td></tr><tr><td><code>Audiobookshelf</code></td><td>Plays audiobooks and podcasts</td></tr><tr><td><code>Sonarr</code></td><td>Finds and fetches series</td></tr><tr><td><code>Radarr</code></td><td>Finds and fetches films</td></tr><tr><td><code>Lidarr</code></td><td>Finds and fetches music</td></tr><tr><td><code>Prowlarr</code></td><td>Search sites for Sonarr, Radarr and Lidarr</td></tr><tr><td><code>FlareSolverr</code></td><td>Search sites that check for a browser</td></tr><tr><td><code>qBittorrent</code></td><td>Downloads torrents</td></tr><tr><td><code>Seerr</code></td><td>Requests for films and series</td></tr><tr><td><code>Bazarr</code></td><td>Subtitles</td></tr><tr><td><code>Cleanuparr</code></td><td>Clears stalled and failed downloads</td></tr><tr><td><code>Hearr</code></td><td>Requests for music</td></tr></tbody></table></div>
