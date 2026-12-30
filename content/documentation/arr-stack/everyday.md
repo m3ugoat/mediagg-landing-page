@@ -8,7 +8,8 @@ order: 40
 
 Search in Mediagg and request it. A request that needs approval waits on the server's `Requests` page, for `Approve` or `Decline`.
 
-In Mediagg Server Lite, `Requests` also has `Make a Request`, and lists each approved request until something is found for it:
+In Mediagg Server Lite, `Requests` also has `Make a Request`: search for a film or series, or pick one from `Discover Films`,
+`Discover Series` or `Coming to Digital and Disc`. It lists each approved request until something is found for it:
 
 - **`Choose a file`** uses a file you already have, on any storage the server can read. The file stays where it is and is only read:
   it is never moved, renamed or deleted. `Unlink` takes it out of your library again.
@@ -47,8 +48,10 @@ move what is there. Folders you added are listed below it.
 
 ## Updates
 
-The server says when a newer version is out: on `Settings` in Mediagg Server Lite, and on `Updates` in Mediagg Server. `Check Now` looks
-again. To update, run the install command again: see [Commands](/documentation/arr-stack/install#commands). On Android, press `Download` there, and
+The server looks for a newer version once a day. When one is out, its front page says so, with `Update`, and `Dismiss` until the
+next one. On Android the app says so too, and sends one notification. `Updates`, in the server's settings, has `Check Now`.
+
+To update, run the install command again: see [Commands](/documentation/arr-stack/install#commands). On Android, press `Update`, and
 install the new version over the old one.
 
 ## Changing the password

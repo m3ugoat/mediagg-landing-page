@@ -53,7 +53,7 @@ For Mediagg Server:
 curl -fsSL https://mediagg.app/server.sh | sh -s -- --uninstall
 ```
 
-Your media stays. On Android, uninstall the app: media in `MediaggServerLite` stays, and media in the app's own folder is removed.
+Your media stays. On Android, uninstall the app: media in `MediaggServerLite` stays, but if you never chose a folder, your media is deleted with the app.
 
 ## Still stuck?
 
