@@ -75,8 +75,10 @@
 <h1>Using it day to day</h1>
 <p class="sub">Requests, downloads, services, storage and updates.</p>
 <h2 id="asking-for-a-film-or-series">Asking for a film or series</h2>
-<p>Search in Mediagg and request it. A request that needs approval waits on the server, for <code>Approve</code> or <code>Decline</code>: on the <code>Downloads</code> page of Mediagg Server Lite, and on the <code>Requests</code> page of Mediagg Server.</p>
-<p>There must be a search site: see <a href="/documentation/arr-stack/set-up">Setting it up</a>.</p>
+<p>Search in Mediagg and request it. A request that needs approval waits on the server's <code>Requests</code> page, for <code>Approve</code> or <code>Decline</code>.</p>
+<p>In Mediagg Server Lite, <code>Requests</code> also has <code>Make a Request</code>, and lists each approved request until something is found for it:</p>
+<ul><li><strong><code>Choose a file</code></strong> uses a file you already have, on any storage the server can read. The file stays where it is and is only read: it is never moved, renamed or deleted. <code>Unlink</code> takes it out of your library again.</li><li><strong><code>Automatic Search</code></strong> finds and downloads the best match. <strong><code>Interactive Search</code></strong> lists what was found, for you to choose. Both need a search site: see <a href="/documentation/arr-stack/set-up">Setting it up</a>.</li><li><strong><code>Delete Request</code></strong> removes it, and stops its download if there is one.</li></ul>
+<p>Mediagg Server always needs a search site.</p>
 <h2 id="downloads">Downloads</h2>
 <p><code>Downloads</code> lists what is coming in. Each one moves into your library by itself when it is done.</p>
 <ul><li><code>Find another release</code> (<code>Cancel and find another release</code> in Mediagg Server Lite) deletes what has come so far and looks for a different one.</li><li><code>Remove</code> (<code>Remove download</code>) deletes it.</li><li>Mediagg Server Lite also has pause and resume, for one download or all of them.</li></ul>
@@ -88,7 +90,7 @@
 <h2 id="storage">Storage</h2>
 <p><code>Storage</code> shows the media folder and its free space. Where there is another drive to choose, <code>Change</code> puts the media folder on it, and asks whether to move what is there. Folders you added are listed below it.</p>
 <h2 id="updates">Updates</h2>
-<p>Run the install command again: see <a href="/documentation/arr-stack/install#commands">Commands</a>. On Android, install the new version over the old one.</p>
+<p>The server says when a newer version is out: on <code>Settings</code> in Mediagg Server Lite, and on <code>Updates</code> in Mediagg Server. <code>Check Now</code> looks again. To update, run the install command again: see <a href="/documentation/arr-stack/install#commands">Commands</a>. On Android, press <code>Download</code> there, and install the new version over the old one.</p>
 <h2 id="changing-the-password">Changing the password</h2>
 <p>Open <code>Owner account</code>. It asks for the current password, then the new one. <code>Sign out all</code> signs out every browser.</p>
 <h2 id="keeping-it-on">Keeping it on</h2>

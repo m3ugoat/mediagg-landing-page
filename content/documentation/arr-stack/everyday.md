@@ -6,10 +6,17 @@ order: 40
 
 ## Asking for a film or series
 
-Search in Mediagg and request it. A request that needs approval waits on the server, for `Approve` or `Decline`: on the
-`Downloads` page of Mediagg Server Lite, and on the `Requests` page of Mediagg Server.
+Search in Mediagg and request it. A request that needs approval waits on the server's `Requests` page, for `Approve` or `Decline`.
 
-There must be a search site: see [Setting it up](/documentation/arr-stack/set-up).
+In Mediagg Server Lite, `Requests` also has `Make a Request`, and lists each approved request until something is found for it:
+
+- **`Choose a file`** uses a file you already have, on any storage the server can read. The file stays where it is and is only read:
+  it is never moved, renamed or deleted. `Unlink` takes it out of your library again.
+- **`Automatic Search`** finds and downloads the best match. **`Interactive Search`** lists what was found, for you to choose.
+  Both need a search site: see [Setting it up](/documentation/arr-stack/set-up).
+- **`Delete Request`** removes it, and stops its download if there is one.
+
+Mediagg Server always needs a search site.
 
 ## Downloads
 
@@ -40,7 +47,9 @@ move what is there. Folders you added are listed below it.
 
 ## Updates
 
-Run the install command again: see [Commands](/documentation/arr-stack/install#commands). On Android, install the new version over the old one.
+The server says when a newer version is out: on `Settings` in Mediagg Server Lite, and on `Updates` in Mediagg Server. `Check Now` looks
+again. To update, run the install command again: see [Commands](/documentation/arr-stack/install#commands). On Android, press `Download` there, and
+install the new version over the old one.
 
 ## Changing the password
 
