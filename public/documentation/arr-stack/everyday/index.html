@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Using it day to day — Mediagg documentation</title>
-<meta name="description" content="Requests, downloads, services, storage and updates.">
+<meta name="description" content="Requests, downloads, your library, services, storage and updates.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#0b0d10">
 <link rel="canonical" href="https://mediagg.app/documentation/arr-stack/everyday">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/mediagg.png">
 <link rel="apple-touch-icon" href="/icons/mediagg.png">
 <meta property="og:title" content="Using it day to day — Mediagg documentation">
-<meta property="og:description" content="Requests, downloads, services, storage and updates.">
+<meta property="og:description" content="Requests, downloads, your library, services, storage and updates.">
 <meta property="og:image" content="/icons/og.png">
 <!-- The one place on this site with an external stylesheet. Every other page carries its CSS
      inline, which is right for five hand-written pages and wrong for fifty generated ones: the
@@ -73,10 +73,11 @@
 <article class="doc">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/documentation">Documentation</a><i>/</i><a href="/documentation/arr-stack">Mediagg Server and Mediagg Server Lite</a><i>/</i><span>Using it day to day</span></nav>
 <h1>Using it day to day</h1>
-<p class="sub">Requests, downloads, services, storage and updates.</p>
+<p class="sub">Requests, downloads, your library, services, storage and updates.</p>
 <h2 id="asking-for-a-film-or-series">Asking for a film or series</h2>
 <p>Search in Mediagg and request it. A request that needs approval waits on the server's <code>Requests</code> page, for <code>Approve</code> or <code>Decline</code>.</p>
-<p>In Mediagg Server Lite, <code>Requests</code> also has <code>Make a Request</code>: search for a film or series, or pick one from <code>Discover Films</code>, <code>Discover Series</code> or <code>Coming to Digital and Disc</code>. It lists each approved request until something is found for it:</p>
+<p>In Mediagg Server Lite, <code>Requests</code> also has <code>Make a Request</code>: search for a film or series, or pick one from <code>Discover Films</code>, <code>Discover Series</code> or <code>Coming to Digital and Disc</code>. Each title says where it stands, such as <code>In cinemas</code>, <code>Digital</code> or <code>On disc</code>. What is coming is shown a month at a time, with <code>Digital</code>, <code>Disc</code> and <code>Cinemas</code> to show one kind only.</p>
+<p><code>Requests</code> lists each approved request until something is found for it:</p>
 <ul><li><strong><code>Choose a file</code></strong> uses a file you already have, on any storage the server can read. The file stays where it is and is only read: it is never moved, renamed or deleted. <code>Unlink</code> takes it out of your library again.</li><li><strong><code>Automatic Search</code></strong> finds and downloads the best match. <strong><code>Interactive Search</code></strong> lists what was found, for you to choose. Both need a search site: see <a href="/documentation/arr-stack/set-up">Setting it up</a>.</li><li><strong><code>Delete Request</code></strong> removes it, and stops its download if there is one.</li></ul>
 <p>Mediagg Server always needs a search site.</p>
 <h2 id="downloads">Downloads</h2>
@@ -84,6 +85,10 @@
 <ul><li><code>Find another release</code> (<code>Cancel and find another release</code> in Mediagg Server Lite) deletes what has come so far and looks for a different one.</li><li><code>Remove</code> (<code>Remove download</code>) deletes it.</li><li>Mediagg Server Lite also has pause and resume, for one download or all of them.</li></ul>
 <p><code>Download settings</code> has:</p>
 <ul><li><strong><code>Download automatically</code></strong>. On, requests and new episodes of series you follow download by themselves. Off, each waits for you to choose its download.</li><li><strong>The largest size</strong> that is downloaded automatically, for films and for series.</li></ul>
+<h2 id="your-library-in-mediagg-server-lite">Your library in Mediagg Server Lite</h2>
+<p>Open <code>Library</code>. Under <code>Mediagg folder</code>, press <code>Films</code>, <code>Series</code> or <code>Music</code> to see what is there.</p>
+<ul><li><strong>To delete</strong>, press a film, a season, an episode or a song, then <code>Delete</code>. <code>Delete Series</code> and <code>Delete Folder</code> delete everything in them. The files are deleted from the drive. A deleted episode is not downloaded again by itself.</li><li><strong>To replace a film, a season or an episode</strong>, press it, then <code>Automatic Search</code> or <code>Interactive Search</code>. What you have is deleted once the new download starts. If nothing is found, or no search site answers, nothing is deleted. Both need a search site.</li></ul>
+<p>Folders added as read-only are not listed there, and nothing in them is ever deleted.</p>
 <h2 id="services-in-mediagg-server">Services in Mediagg Server</h2>
 <p><code>Services</code> lists every service. <code>Install</code> adds one, and <code>Remove</code> takes one away and keeps its settings. <code>Open</code> opens its own page, already signed in. <code>Films and series</code>, <code>Music</code> and <code>Audiobooks</code> each have a switch for the whole kind.</p>
 <p><code>Connections</code> shows how the services are joined. <code>Test</code> tries each connection, and <code>Repair</code> makes them again. <code>Memory</code> shows what each service uses.</p>

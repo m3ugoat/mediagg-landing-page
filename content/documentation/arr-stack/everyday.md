@@ -1,6 +1,6 @@
 ---
 title: Using it day to day
-summary: Requests, downloads, services, storage and updates.
+summary: Requests, downloads, your library, services, storage and updates.
 order: 40
 ---
 
@@ -9,7 +9,10 @@ order: 40
 Search in Mediagg and request it. A request that needs approval waits on the server's `Requests` page, for `Approve` or `Decline`.
 
 In Mediagg Server Lite, `Requests` also has `Make a Request`: search for a film or series, or pick one from `Discover Films`,
-`Discover Series` or `Coming to Digital and Disc`. It lists each approved request until something is found for it:
+`Discover Series` or `Coming to Digital and Disc`. Each title says where it stands, such as `In cinemas`, `Digital` or `On disc`. What is coming is
+shown a month at a time, with `Digital`, `Disc` and `Cinemas` to show one kind only.
+
+`Requests` lists each approved request until something is found for it:
 
 - **`Choose a file`** uses a file you already have, on any storage the server can read. The file stays where it is and is only read:
   it is never moved, renamed or deleted. `Unlink` takes it out of your library again.
@@ -32,6 +35,17 @@ Mediagg Server always needs a search site.
 - **`Download automatically`**. On, requests and new episodes of series you follow download by themselves. Off, each waits for you
   to choose its download.
 - **The largest size** that is downloaded automatically, for films and for series.
+
+## Your library in Mediagg Server Lite
+
+Open `Library`. Under `Mediagg folder`, press `Films`, `Series` or `Music` to see what is there.
+
+- **To delete**, press a film, a season, an episode or a song, then `Delete`. `Delete Series` and `Delete Folder` delete everything in them.
+  The files are deleted from the drive. A deleted episode is not downloaded again by itself.
+- **To replace a film, a season or an episode**, press it, then `Automatic Search` or `Interactive Search`. What you have is deleted once the new
+  download starts. If nothing is found, or no search site answers, nothing is deleted. Both need a search site.
+
+Folders added as read-only are not listed there, and nothing in them is ever deleted.
 
 ## Services in Mediagg Server
 
